@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { AlertTriangle, CheckCircle2, PackagePlus, Plus, Printer, ScanLine, Trash2 } from "lucide-react";
+import { AlertTriangle, CheckCircle2, PackagePlus, Pencil, Plus, Printer, ScanLine, Trash2, X } from "lucide-react";
 import JsBarcode from "jsbarcode";
 import { supabase } from "../../lib/supabaseClient";
 import { useAuth } from "../../lib/auth.jsx";
@@ -57,6 +57,8 @@ export default function VaccinationStock() {
   const [recv, setRecv] = useState({ item_id: "", batch_no: "", expiry_date: "", qty: "", print: true });
   const [recvBusy, setRecvBusy] = useState(false);
   const [newVaccine, setNewVaccine] = useState("");
+  const [edit, setEdit] = useState(null); // {item, name, current, currentTouched, lots:[{...lot, _left, _recv, _batch, _exp}]}
+  const [editBusy, setEditBusy] = useState(false);
   const scanRef = useRef(null);
   const msgTimer = useRef(null);
 
@@ -263,6 +265,65 @@ export default function VaccinationStock() {
     await supabase.from("stock_items").update(patch).eq("id", item.id);
   }
 
+  // --- Edit numbers ------------------------------------------------------
+  // Name, current stock and each batch (batch no, expiry, received, left).
+  // Changing a batch's "left" moves the vaccine's total by the same amount,
+  // unless the total itself was typed in.
+  function openEdit(item) {
+    setEdit({
+      item,
+      name: item.name,
+      current: String(item.current_qty ?? 0),
+      currentTouched: false,
+      lots: (lotsByItem[item.id] ?? []).map((l) => ({ ...l, _left: String(l.qty_remaining ?? 0), _recv: String(l.qty_received ?? 0), _batch: l.batch_no || "", _exp: l.expiry_date || "" })),
+    });
+  }
+  const lotDelta = (e) => e.lots.reduce((a, l) => a + ((parseInt(l._left, 10) || 0) - (l.qty_remaining ?? 0)), 0);
+  const editTotal = (e) => (e.currentTouched ? parseInt(e.current, 10) || 0 : Math.max(0, (e.item.current_qty ?? 0) + lotDelta(e)));
+
+  async function saveEdit() {
+    const e = edit;
+    const name = e.name.trim();
+    if (!name) return;
+    for (const l of e.lots) {
+      if (!l._batch.trim()) return flash({ type: "error", text: t("Batch no cannot be empty") });
+      if ((parseInt(l._left, 10) || 0) < 0 || (parseInt(l._recv, 10) || 0) < 0) return flash({ type: "error", text: t("Numbers cannot be negative") });
+    }
+    const total = editTotal(e);
+    if (total < 0) return flash({ type: "error", text: t("Numbers cannot be negative") });
+    setEditBusy(true);
+    try {
+      for (const l of e.lots) {
+        const patch = {};
+        const left = parseInt(l._left, 10) || 0;
+        const recvd = parseInt(l._recv, 10) || 0;
+        if (left !== (l.qty_remaining ?? 0)) patch.qty_remaining = left;
+        if (recvd !== (l.qty_received ?? 0)) patch.qty_received = recvd;
+        if (l._batch.trim() !== l.batch_no) patch.batch_no = l._batch.trim();
+        if ((l._exp || null) !== (l.expiry_date || null)) patch.expiry_date = l._exp || null;
+        if (name !== e.item.name) patch.item_name = name;
+        if (Object.keys(patch).length) {
+          const { error } = await supabase.from("vaccine_lots").update(patch).eq("id", l.id);
+          if (error) throw error;
+        }
+      }
+      const itemPatch = {};
+      if (name !== e.item.name) itemPatch.name = name;
+      if (total !== (e.item.current_qty ?? 0)) itemPatch.current_qty = total;
+      if (Object.keys(itemPatch).length) {
+        const { error } = await supabase.from("stock_items").update(itemPatch).eq("id", e.item.id);
+        if (error) throw error;
+      }
+      flash({ type: "success", text: `${t("Saved")} — ${name}: ${total}` });
+      setEdit(null);
+      loadAll();
+    } catch (err) {
+      flash({ type: "error", text: "Could not save: " + err.message });
+    } finally {
+      setEditBusy(false);
+    }
+  }
+
   async function removeVaccine(item) {
     if (!confirm(`Remove "${item.name}" from the vaccine list?`)) return;
     await supabase.from("stock_items").update({ active: false }).eq("id", item.id);
@@ -404,9 +465,15 @@ export default function VaccinationStock() {
                   </td>
                   {canManage && (
                     <td className="px-4 py-2">
-                      <button onClick={() => removeVaccine(i)} className="text-slate-400 hover:text-red-500" title={t("Delete")}>
-                        <Trash2 className="h-4 w-4" />
-                      </button>
+                      <div className="flex items-center gap-2">
+                        <button onClick={() => openEdit(i)} className="flex items-center gap-1 rounded-lg border border-teal-600 px-2 py-1 text-xs font-medium text-teal-700 hover:bg-teal-50" title={t("Edit numbers")}>
+                          <Pencil className="h-3.5 w-3.5" />
+                          {t("Edit")}
+                        </button>
+                        <button onClick={() => removeVaccine(i)} className="text-slate-400 hover:text-red-500" title={t("Delete")}>
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      </div>
                     </td>
                   )}
                 </tr>
@@ -464,6 +531,80 @@ export default function VaccinationStock() {
           {!loading && uses.length === 0 && <p className="p-4 text-center text-sm text-slate-400">{t("No use recorded yet.")}</p>}
         </div>
       </div>
+
+      {edit && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-3" role="dialog" aria-modal="true">
+          <div className="flex max-h-[90vh] w-full max-w-3xl flex-col rounded-2xl bg-white shadow-xl">
+            <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3">
+              <h2 className="font-semibold text-slate-800">{t("Edit numbers")}</h2>
+              <button onClick={() => setEdit(null)} aria-label="Close" className="text-slate-400 hover:text-slate-700">
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            <div className="flex flex-col gap-4 overflow-auto p-4">
+              <div className="grid gap-3 sm:grid-cols-2">
+                <label className="flex flex-col gap-1 text-xs">
+                  <span className="font-medium text-slate-600">{t("Name of vaccine")}</span>
+                  <input className="input" value={edit.name} onChange={(e) => setEdit({ ...edit, name: e.target.value })} />
+                </label>
+                <label className="flex flex-col gap-1 text-xs">
+                  <span className="font-medium text-slate-600">{t("Current Stock")}</span>
+                  <input
+                    type="number"
+                    min="0"
+                    className="input"
+                    value={edit.currentTouched ? edit.current : String(editTotal(edit))}
+                    onChange={(e) => setEdit({ ...edit, current: e.target.value, currentTouched: true })}
+                  />
+                  <span className="text-[11px] text-slate-400">
+                    {t("Was")} {edit.item.current_qty ?? 0}
+                    {!edit.currentTouched && lotDelta(edit) !== 0 ? ` · ${t("follows the batch changes")} (${lotDelta(edit) > 0 ? "+" : ""}${lotDelta(edit)})` : ""}
+                  </span>
+                </label>
+              </div>
+              {edit.lots.length > 0 && (
+                <div>
+                  <p className="mb-1 text-sm font-semibold text-slate-700">{t("Batches")}</p>
+                  <div className="overflow-x-auto">
+                    <table className="w-full min-w-[560px] text-sm">
+                      <thead className="bg-slate-50 text-xs text-slate-500">
+                        <tr>
+                          <th className="px-2 py-1.5 text-start font-medium">{t("Batch no")}</th>
+                          <th className="px-2 py-1.5 text-start font-medium">{t("Expiry date")}</th>
+                          <th className="px-2 py-1.5 text-start font-medium">{t("Received")}</th>
+                          <th className="px-2 py-1.5 text-start font-medium">{t("Left")}</th>
+                          <th className="px-2 py-1.5 text-start font-medium">{t("Barcode")}</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {edit.lots.map((l, k) => {
+                          const set = (patch) => setEdit({ ...edit, lots: edit.lots.map((x, j) => (j === k ? { ...x, ...patch } : x)) });
+                          return (
+                            <tr key={l.id} className="border-t border-slate-100">
+                              <td className="px-2 py-1"><input className="input-cell w-32 font-mono" value={l._batch} onChange={(e) => set({ _batch: e.target.value })} /></td>
+                              <td className="px-2 py-1"><input type="date" className="input-cell w-36" value={l._exp} onChange={(e) => set({ _exp: e.target.value })} /></td>
+                              <td className="px-2 py-1"><input type="number" min="0" className="input-cell w-20" value={l._recv} onChange={(e) => set({ _recv: e.target.value })} /></td>
+                              <td className="px-2 py-1"><input type="number" min="0" className="input-cell w-20 font-semibold" value={l._left} onChange={(e) => set({ _left: e.target.value })} /></td>
+                              <td className="px-2 py-1 font-mono text-xs text-slate-400">{l.code}</td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                  <p className="mt-1 text-[11px] text-slate-400">{t("The barcode labels stay the same; only the numbers change.")}</p>
+                </div>
+              )}
+            </div>
+            <div className="flex justify-end gap-2 border-t border-slate-200 px-4 py-3">
+              <button onClick={() => setEdit(null)} className="rounded-lg border border-slate-200 px-4 py-2 text-sm text-slate-600 hover:bg-slate-50">{t("Cancel")}</button>
+              <button onClick={saveEdit} disabled={editBusy} className="rounded-lg bg-teal-600 px-4 py-2 text-sm font-medium text-white hover:bg-teal-700 disabled:opacity-60">
+                {editBusy ? t("Saving...") : t("Save")}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
