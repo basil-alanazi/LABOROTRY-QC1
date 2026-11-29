@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Eraser, Printer } from "lucide-react";
 import { supabase } from "../lib/supabaseClient";
-import { useAuth } from "../lib/auth.jsx";
 import { useLanguage } from "../lib/i18n.jsx";
 import rabiaLogo from "../assets/rabia-logo.jpg";
 import PrintPortal from "./PrintPortal";
@@ -159,7 +158,6 @@ function SignaturePad({ canvasRef, onDrawn, disabled }) {
 // Part B by the doctor/ICN doing the risk assessment and follow-up, who
 // signs off on screen the same way the Refusal/Acceptance forms do.
 export default function NsiFormModal({ nsiCase, emp, onClose, flash, onSaved }) {
-  const { session } = useAuth();
   const { t } = useLanguage();
   const [data, setData] = useState({
     ...emptyFormData,

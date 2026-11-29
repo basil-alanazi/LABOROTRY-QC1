@@ -39,7 +39,7 @@ async function call(path, init = {}) {
   let res;
   try {
     res = await fetch(path, { ...init, headers: { ...(init.headers || {}), ...authHeaders() } });
-  } catch (err) {
+  } catch {
     return { data: null, error: { message: "Network error — check your connection", code: "NETWORK" } };
   }
   let body;

@@ -205,7 +205,6 @@ export default function IpcCalendar() {
               const isToday = key === dateKey(today);
               const isSelected = key === selectedKey;
               const isOtherMonth = d.getMonth() !== viewMonth;
-              const hasFileNeeded = dayTasks.some((t) => t.needs_file && (t.attachments ?? []).length === 0);
               return (
                 <button
                   key={i}
