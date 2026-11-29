@@ -53,10 +53,31 @@ function forbid(msg = "Not allowed") {
   throw new ApiError(msg, "FORBIDDEN");
 }
 
+// Employee health data: only Owner/IC accounts and accounts given "can view
+// employee health" (the employee health clinic). Anyone else, signed in or
+// not, gets only what the public QR pages get (the anonymous rules below).
+const EMPLOYEE_HEALTH = new Set([
+  "employees",
+  "employee_health_records",
+  "employee_clinic_status",
+  "employee_nsi_followups",
+  "employee_refusal_forms",
+  "employee_acceptance_forms",
+  "employee_vaccine_requests",
+]);
+
 export function checkAccess(q, session) {
   const op = q.op || "select";
   for (const f of q.filters || []) if (f[1] === "password_hash") forbid();
   for (const o of q.order || []) if (o[0] === "password_hash") forbid();
+
+  if (session && EMPLOYEE_HEALTH.has(q.table) && !ADMIN_ROLES.has(session.role) && !session.empHealth) {
+    try {
+      return checkAccess(q, null);
+    } catch {
+      forbid("Only the employee health clinic and Infection Control can see employee health data");
+    }
+  }
 
   if (!session) {
     if (op === "select") {

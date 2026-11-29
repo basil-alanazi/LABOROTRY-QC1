@@ -44,3 +44,43 @@ export async function verifyToken(token, secret) {
     return null;
   }
 }
+
+// Stored passwords: "pbkdf2$<iterations>$<salt>$<hash>", PBKDF2-SHA256 over
+// the SHA-256 hex of the password (that hex is what the app sends when a
+// password is set, and what older rows stored as-is). Older plain SHA-256
+// rows still log in and are upgraded on their next successful login.
+const PBKDF2_ITER = 100000; // the most Workers' WebCrypto allows
+
+async function pbkdf2(textHex, salt, iter) {
+  const key = await crypto.subtle.importKey("raw", enc.encode(textHex), "PBKDF2", false, ["deriveBits"]);
+  const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt, iterations: iter }, key, 256);
+  return new Uint8Array(bits);
+}
+
+export function isShaHex(v) {
+  return typeof v === "string" && /^[0-9a-f]{64}$/.test(v);
+}
+
+export async function storedFromSha(shaHex) {
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const hash = await pbkdf2(shaHex, salt, PBKDF2_ITER);
+  return ["pbkdf2", PBKDF2_ITER, b64url(salt), b64url(hash)].join("$");
+}
+
+function sameBytes(a, b) {
+  if (a.length !== b.length) return false;
+  let d = 0;
+  for (let i = 0; i < a.length; i++) d |= a[i] ^ b[i];
+  return d === 0;
+}
+
+// -> "ok" (current format), "legacy" (old plain SHA-256 matched), or false
+export async function checkStored(shaHex, stored) {
+  if (typeof stored !== "string") return false;
+  if (stored.startsWith("pbkdf2$")) {
+    const [, iter, salt, hash] = stored.split("$");
+    const got = await pbkdf2(shaHex, fromB64url(salt), Number(iter));
+    return sameBytes(got, fromB64url(hash)) ? "ok" : false;
+  }
+  return isShaHex(stored) && sameBytes(enc.encode(stored), enc.encode(shaHex)) ? "legacy" : false;
+}
