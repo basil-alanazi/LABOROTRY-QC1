@@ -11,7 +11,7 @@
 // secret SESSION_SECRET (random string, set with `wrangler secret put`).
 import { TABLES } from "./schema.js";
 import { runQuery, ApiError } from "./query.js";
-import { signToken, verifyToken, sha256Hex } from "./auth.js";
+import { signToken, verifyToken, sha256Hex, checkStored, storedFromSha, isShaHex } from "./auth.js";
 import { checkAccess } from "./access.js";
 
 const JSON_HEADERS = { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" };
@@ -37,20 +37,29 @@ async function getSession(request, env) {
   if (!token) return null;
   const claims = await verifyToken(token, env.SESSION_SECRET);
   if (!claims) return null;
-  const row = await env.DB.prepare(`SELECT role, active FROM users WHERE id = ?`).bind(claims.uid).first();
+  const row = await env.DB.prepare(`SELECT role, active, can_view_employee_health FROM users WHERE id = ?`).bind(claims.uid).first();
   if (!row || !(row.active === 1 || row.active === true || row.active === "1")) return null;
-  return { ...claims, role: row.role };
+  return { ...claims, role: row.role, empHealth: row.can_view_employee_health === 1 || row.can_view_employee_health === true };
 }
 
 async function handleLogin(request, env) {
   const { username, password } = await request.json();
   if (!username || !password) return apiError(new ApiError("Incorrect username or password", "PGRST116"), 401);
-  const hash = await sha256Hex(password);
-  const row = await env.DB.prepare(
-    `SELECT * FROM users WHERE lower(username) = lower(?) AND active = 1 AND password_hash = ? LIMIT 1`
-  )
-    .bind(String(username).trim(), hash)
-    .first();
+  const sha = await sha256Hex(password);
+  const { results } = await env.DB.prepare(`SELECT * FROM users WHERE lower(username) = lower(?) AND active = 1`)
+    .bind(String(username).trim())
+    .all();
+  let row = null;
+  for (const r of results || []) {
+    const match = await checkStored(sha, r.password_hash);
+    if (!match) continue;
+    row = r;
+    if (match === "legacy") {
+      // Old plain SHA-256 row: store it the new way now that it's known good.
+      await env.DB.prepare(`UPDATE users SET password_hash = ? WHERE id = ?`).bind(await storedFromSha(sha), r.id).run();
+    }
+    break;
+  }
   if (!row) return apiError(new ApiError("Incorrect username or password", "PGRST116"), 401);
   const user = decodeRow("users", row);
   const token = await signToken({ uid: user.id, role: user.role, u: user.username }, env.SESSION_SECRET);
@@ -88,6 +97,16 @@ async function handleDb(request, env, session) {
     throw new ApiError(`Unknown table: ${q?.table}`, "42P01");
   }
   checkAccess(q, session);
+  // A password set from the app arrives as its SHA-256 hex; store it salted.
+  if (q.table === "users" && q.payload && ["insert", "update", "upsert"].includes(q.op)) {
+    const rowsIn = Array.isArray(q.payload) ? q.payload : [q.payload];
+    for (const r of rowsIn) {
+      if (r && "password_hash" in r) {
+        if (!isShaHex(r.password_hash)) throw new ApiError("Bad password value", "PGRST102");
+        r.password_hash = await storedFromSha(r.password_hash);
+      }
+    }
+  }
   let rows = await runQuery(env.DB, q);
   rows = rows.map((r) => decodeRow(q.table, r));
   if (q.table === "users") rows = rows.map(publicUser);
