@@ -29,11 +29,17 @@ function publicUser(row) {
   return rest;
 }
 
+// A token is only good while its account is still active, so disabling a
+// user (or removing them) locks them out at once instead of after 30 days.
 async function getSession(request, env) {
   const h = request.headers.get("authorization") || "";
   const token = h.startsWith("Bearer ") ? h.slice(7) : null;
   if (!token) return null;
-  return verifyToken(token, env.SESSION_SECRET);
+  const claims = await verifyToken(token, env.SESSION_SECRET);
+  if (!claims) return null;
+  const row = await env.DB.prepare(`SELECT role, active FROM users WHERE id = ?`).bind(claims.uid).first();
+  if (!row || !(row.active === 1 || row.active === true || row.active === "1")) return null;
+  return { ...claims, role: row.role };
 }
 
 async function handleLogin(request, env) {
@@ -141,10 +147,19 @@ function splitStoragePath(pathname, prefix) {
   return { bucket, path, key: `${bucket}/${path}` };
 }
 
+// Anonymous uploads (signatures from the public QR pages) must be small PNGs.
+const ANON_MAX_BYTES = 512 * 1024;
+
 async function handleUpload(request, env, session, url) {
   const loc = splitStoragePath(url.pathname, "/api/storage/");
   if (!loc) throw new ApiError("Bad storage path", "STORAGE");
   if (!canUpload(session, loc.bucket, loc.path)) throw new ApiError("Not signed in", "AUTH");
+  if (!session) {
+    const type = (request.headers.get("content-type") || "").toLowerCase();
+    const size = Number(request.headers.get("content-length") || 0);
+    if (type !== "image/png" || !loc.path.toLowerCase().endsWith(".png")) throw new ApiError("Only PNG signatures can be uploaded", "FORBIDDEN");
+    if (!size || size > ANON_MAX_BYTES) throw new ApiError("Signature file too large", "FORBIDDEN");
+  }
   const upsert = url.searchParams.get("upsert") === "true";
   if (!upsert) {
     const existing = await env.FILES.head(loc.key);
@@ -172,6 +187,16 @@ async function handleFile(request, env, url) {
   obj.writeHttpMetadata(headers);
   headers.set("etag", obj.httpEtag);
   headers.set("cache-control", "public, max-age=3600");
+  headers.set("x-content-type-options", "nosniff");
+  // Uploaded files are served from the site's own address, so anything a
+  // browser would run as a page (HTML, SVG, XML, scripts) is only ever
+  // downloaded, never opened — it can't act as the signed-in user.
+  const type = (headers.get("content-type") || "").toLowerCase();
+  if (/html|svg|xml|javascript|ecmascript/.test(type)) {
+    headers.set("content-type", "application/octet-stream");
+    headers.set("content-disposition", `attachment; filename*=UTF-8''${encodeURIComponent(loc.path.split("/").pop())}`);
+    headers.set("content-security-policy", "sandbox");
+  }
   if (url.searchParams.has("download")) {
     const name = url.searchParams.get("download") || loc.path.split("/").pop();
     headers.set("content-disposition", `attachment; filename*=UTF-8''${encodeURIComponent(name)}`);
@@ -197,6 +222,9 @@ async function serveSite(request, env, pathname) {
   obj.writeHttpMetadata(headers);
   headers.set("etag", obj.httpEtag);
   headers.set("cache-control", key.startsWith("assets/") ? "public, max-age=31536000, immutable" : "no-cache");
+  headers.set("x-content-type-options", "nosniff");
+  headers.set("x-frame-options", "SAMEORIGIN");
+  headers.set("referrer-policy", "strict-origin-when-cross-origin");
   if (request.headers.get("if-none-match") === obj.httpEtag) return new Response(null, { status: 304, headers });
   return new Response(request.method === "HEAD" ? null : obj.body, { headers });
 }

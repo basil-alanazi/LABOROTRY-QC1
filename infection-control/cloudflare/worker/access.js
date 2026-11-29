@@ -38,6 +38,12 @@ const ANON_READ = {
 const IC_ONLY = new Set(["lectures", "lecture_attendance", "ic_team_records", "duty_rosters", "material_requests"]);
 const ATTENDANCE_COLS = new Set(["lecture_id", "employee_no", "employee_name", "department", "signature_path"]);
 
+// Looking an employee up by employee number without signing in (IC test
+// start, lecture attendance) returns only these fields — never the Iqama
+// no., phone, date of birth or documents. The employee id comes back only
+// when the department is given too (the department test QR).
+const ANON_EMPLOYEE_NO_COLS = new Set(["name", "department", "active", "employee_no"]);
+
 function eqValue(q, col) {
   const f = (q.filters || []).find((f) => f[0] === "eq" && f[1] === col);
   return f ? f[2] : undefined;
@@ -61,6 +67,11 @@ export function checkAccess(q, session) {
         return v !== undefined && v !== null && v !== "";
       };
       if (pins && !pins.some(pinned)) throw new ApiError("Not signed in", "AUTH");
+      if (q.table === "employees" && !pinned("id")) {
+        const cols = String(q.columns || "*").split(",").map((c) => c.trim()).filter(Boolean);
+        const ok = (c) => ANON_EMPLOYEE_NO_COLS.has(c) || (c === "id" && pinned("department"));
+        if (!cols.length || !cols.every(ok)) forbid();
+      }
       return;
     }
     // The lecture attendance page adds one signed row (name, number, signature).

@@ -10,11 +10,6 @@ const SIGNATURES_BUCKET = "employee-health-attachments";
 const TEST_SECONDS = 10 * 60;
 const MAX_LEAVES = 2;
 
-function signatureUrl(path) {
-  if (!path) return null;
-  return supabase.storage.from(SIGNATURES_BUCKET).getPublicUrl(path).data.publicUrl;
-}
-
 // Public — reached by scanning the employee's own QR badge (same one used
 // for the read-only EmployeeProfile), no login required. The test shown is
 // whichever one is configured for the employee's own department.

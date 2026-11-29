@@ -10,11 +10,6 @@ import { fmtDate } from "../../lib/dates";
 import { FOLLOW_UP_LABELS, followUpStatus, overdueFollowUps, addDays, todayIso } from "./ssiFollowUp";
 
 const todayStr = () => new Date().toISOString().slice(0, 10);
-const addDaysToDateStr = (dateStr, days) => {
-  const d = new Date(`${dateStr}T00:00:00`);
-  d.setDate(d.getDate() + days);
-  return d.toISOString().slice(0, 10);
-};
 // Rows already marked "Updated in Seha" sink to the bottom, so whoever's
 // still waiting on an update stays on top. Stable sort keeps everything
 // else in its existing order.
@@ -75,14 +70,6 @@ const SSI_DOCTOR_OPTIONS = ["DR.JAMILA", "DR RASHA", "DR.JAKLIN"];
 
 const STATUS_OPTIONS = ["admitted", "discharged", "transferred", "referred", "expired", "other"];
 const statusLabel = (s) => (s ? s[0].toUpperCase() + s.slice(1) : "—");
-const statusBadgeClass = (s) =>
-  s === "admitted"
-    ? "bg-blue-50 text-blue-700"
-    : s === "discharged"
-    ? "bg-emerald-50 text-emerald-700"
-    : s === "expired"
-    ? "bg-red-50 text-red-700"
-    : "bg-slate-100 text-slate-600";
 
 const EVENT_TYPES = ["CLABSI", "CAUTI", "VAE", "Secondary BSI"];
 
@@ -920,7 +907,6 @@ export default function HaiSurveillance() {
     releaseRow(c.id);
     flash({ type: "success", text: t("Saved") });
     return true;
-    flash({ type: "success", text: "Saved" });
   }
 
   async function removeObCase(c) {
