@@ -12,7 +12,7 @@
 import { TABLES } from "./schema.js";
 import { runQuery, ApiError } from "./query.js";
 import { signToken, verifyToken, sha256Hex, checkStored, storedFromSha, isShaHex } from "./auth.js";
-import { checkAccess } from "./access.js";
+import { checkAccess, kitchenScoped } from "./access.js";
 
 const JSON_HEADERS = { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" };
 
@@ -37,9 +37,14 @@ async function getSession(request, env) {
   if (!token) return null;
   const claims = await verifyToken(token, env.SESSION_SECRET);
   if (!claims) return null;
-  const row = await env.DB.prepare(`SELECT role, active, can_view_employee_health FROM users WHERE id = ?`).bind(claims.uid).first();
+  const row = await env.DB.prepare(`SELECT role, active, can_view_employee_health, employee_health_scope FROM users WHERE id = ?`).bind(claims.uid).first();
   if (!row || !(row.active === 1 || row.active === true || row.active === "1")) return null;
-  return { ...claims, role: row.role, empHealth: row.can_view_employee_health === 1 || row.can_view_employee_health === true };
+  return {
+    ...claims,
+    role: row.role,
+    empHealth: row.can_view_employee_health === 1 || row.can_view_employee_health === true,
+    empScope: row.employee_health_scope || null,
+  };
 }
 
 async function handleLogin(request, env) {
@@ -107,8 +112,11 @@ async function handleDb(request, env, session) {
       }
     }
   }
+  const scoped = kitchenScoped(q, session);
+  if (scoped) await guardKitchenWrite(env, q);
   let rows = await runQuery(env.DB, q);
   rows = rows.map((r) => decodeRow(q.table, r));
+  if (scoped && (q.op || "select") === "select") rows = await keepKitchenRows(env, q.table, rows);
   if (q.table === "users") rows = rows.map(publicUser);
   if (q.single) {
     if (rows.length !== 1) {
@@ -124,6 +132,53 @@ async function handleDb(request, env, session) {
     return json({ data: rows[0] ?? null, error: null });
   }
   return json({ data: rows, error: null });
+}
+
+// --- Kitchen-only employee health accounts -----------------------------
+// An account whose employee_health_scope is "kitchen" sees and changes the
+// health data of kitchen staff (employees.is_kitchen_staff) only.
+async function kitchenIds(env) {
+  const { results } = await env.DB.prepare(`SELECT id FROM employees WHERE is_kitchen_staff = 1`).all();
+  return new Set((results || []).map((r) => r.id));
+}
+const isKitchen = (v) => v === 1 || v === true || v === "1" || v === "true";
+
+async function keepKitchenRows(env, table, rows) {
+  if (table === "employees") return rows.filter((r) => isKitchen(r.is_kitchen_staff));
+  const ids = await kitchenIds(env);
+  return rows.filter((r) => ids.has(r.employee_id));
+}
+
+async function guardKitchenWrite(env, q) {
+  const op = q.op || "select";
+  if (op === "select") return;
+  const deny = () => {
+    throw new ApiError("This account can only change kitchen staff records", "FORBIDDEN");
+  };
+  const payload = q.payload == null ? [] : [].concat(q.payload);
+  if (q.table === "employees") {
+    if (op === "insert" || op === "upsert") {
+      if (!payload.every((r) => isKitchen(r.is_kitchen_staff))) deny();
+      if (op === "insert") return;
+    }
+    if (payload.some((r) => "is_kitchen_staff" in r && !isKitchen(r.is_kitchen_staff))) deny();
+  } else {
+    const ids = await kitchenIds(env);
+    if (payload.some((r) => "employee_id" in r && !ids.has(r.employee_id))) deny();
+    if (op === "insert") return;
+    if (op === "upsert" && !q.filters) return;
+  }
+  // update / delete (and upsert of employees): every row it touches must be a kitchen one
+  if (q.filters && q.filters.length) {
+    const cols = q.table === "employees" ? "id, is_kitchen_staff" : "employee_id";
+    const target = await runQuery(env.DB, { table: q.table, op: "select", columns: cols, filters: q.filters });
+    if (q.table === "employees") {
+      if (!target.every((r) => isKitchen(r.is_kitchen_staff))) deny();
+    } else {
+      const ids = await kitchenIds(env);
+      if (!target.every((r) => ids.has(r.employee_id))) deny();
+    }
+  }
 }
 
 // Anonymous uploads are limited to the IC test signature folder (the public

@@ -55,6 +55,7 @@ export function AuthProvider({ children }) {
       canManageStock: !!user.can_manage_stock,
       canAdminStock: !!user.can_admin_stock,
       canViewEmployeeHealth: !!user.can_view_employee_health,
+      employeeHealthScope: user.employee_health_scope || null,
       canViewHaiSurveillance: !!user.can_view_hai_surveillance,
       canEnterNursingRounds: !!user.can_view_nursing_rounds,
       canEnterQualityRounds: !!user.can_view_quality_rounds,

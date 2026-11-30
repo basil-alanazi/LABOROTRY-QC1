@@ -1179,5 +1179,7 @@ export const ar = {
   "The barcode labels stay the same; only the numbers change.": "ملصقات الباركود نفسها ما تتغير، بس الأرقام.",
   "Batch no cannot be empty": "رقم التشغيلة لازم ما يكون فاضي",
   "Numbers cannot be negative": "الأرقام ما تكون بالسالب",
+  "All employees": "كل الموظفين",
+  "Kitchen staff only": "موظفي المطبخ فقط",
   "Cumulative antibiogram (CLSI M39) from the hospital's culture isolates.": "الأنتي بايوغرام التراكمي (CLSI M39) من عزلات مزارع المستشفى.",
 };

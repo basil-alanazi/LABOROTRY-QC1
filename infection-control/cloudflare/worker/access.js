@@ -66,6 +66,23 @@ const EMPLOYEE_HEALTH = new Set([
   "employee_vaccine_requests",
 ]);
 
+// True when this query should be limited to kitchen staff: the account has
+// employee health access with scope "kitchen", and the query is not one the
+// public QR pages could make anyway (an employee's own profile by id).
+export function kitchenScoped(q, session) {
+  if (!session || !EMPLOYEE_HEALTH.has(q.table) || ADMIN_ROLES.has(session.role)) return false;
+  if (!session.empHealth || session.empScope !== "kitchen") return false;
+  if ((q.op || "select") === "select") {
+    try {
+      checkAccess(q, null);
+      return false;
+    } catch {
+      return true;
+    }
+  }
+  return true;
+}
+
 export function checkAccess(q, session) {
   const op = q.op || "select";
   for (const f of q.filters || []) if (f[1] === "password_hash") forbid();
