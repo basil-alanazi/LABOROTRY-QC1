@@ -48,6 +48,7 @@ async function call(path, init = {}) {
   } catch {
     body = { data: null, error: { message: `Server error (${res.status})`, code: String(res.status) } };
   }
+  if (body?.token && getToken()) setToken(body.token); // e.g. after changing your own password
   if (res.status === 401 && getToken() && body?.error?.code === "AUTH") {
     // Session expired or account disabled — let the app send the user to login.
     window.dispatchEvent(new CustomEvent("ic-auth-expired"));

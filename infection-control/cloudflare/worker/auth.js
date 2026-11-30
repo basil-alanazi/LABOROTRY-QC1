@@ -3,7 +3,7 @@
 // working after the move — but the hash is now computed and compared on
 // the server, never handed to the browser.
 const enc = new TextEncoder();
-const TOKEN_DAYS = 30;
+const TOKEN_DAYS = 7;
 
 export async function sha256Hex(text) {
   const buf = await crypto.subtle.digest("SHA-256", enc.encode(text));
@@ -83,4 +83,11 @@ export async function checkStored(shaHex, stored) {
     return sameBytes(got, fromB64url(hash)) ? "ok" : false;
   }
   return isShaHex(stored) && sameBytes(enc.encode(stored), enc.encode(shaHex)) ? "legacy" : false;
+}
+
+// A short fingerprint of the stored password. It goes into every session
+// token, so changing a password (yourself, or an admin resetting it) ends
+// every session that was signed in with the old one.
+export function passwordFingerprint(stored) {
+  return typeof stored === "string" ? stored.slice(-16) : "";
 }
