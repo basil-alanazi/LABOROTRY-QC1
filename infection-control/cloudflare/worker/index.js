@@ -42,7 +42,7 @@ async function getSession(request, env) {
   const row = await env.DB.prepare(
     `SELECT role, active, can_view_employee_health, employee_health_scope, password_hash,
             can_view_hai_surveillance, can_view_ic_rounds, can_submit_ic_rounds,
-            can_view_nursing_rounds, can_submit_nursing_rounds, can_view_quality_rounds, can_submit_quality_rounds
+            can_view_nursing_rounds, can_submit_nursing_rounds, can_view_quality_rounds, can_submit_quality_rounds, hai_scope
        FROM users WHERE id = ?`
   )
     .bind(claims.uid)
@@ -55,6 +55,7 @@ async function getSession(request, env) {
     role: row.role,
     empHealth: row.can_view_employee_health === 1 || row.can_view_employee_health === true,
     empScope: row.employee_health_scope || null,
+    haiScope: (row.hai_scope || "").split(",").map((x) => x.trim()).filter(Boolean),
     flags: {
       hai: on(row.can_view_hai_surveillance),
       icRounds: on(row.can_view_ic_rounds) || on(row.can_submit_ic_rounds),
@@ -176,11 +177,14 @@ async function handleDb(request, env, session) {
       }
     }
   }
+  const hai = await haiPlan(env, q, session);
+  if (hai) await guardHaiWrite(env, q, hai);
   const scoped = kitchenScoped(q, session);
   if (scoped) await guardKitchenWrite(env, q);
   let rows = await runQuery(env.DB, q);
   rows = rows.map((r) => decodeRow(q.table, r));
   if (scoped && (q.op || "select") === "select") rows = await keepKitchenRows(env, q.table, rows);
+  if (hai && (q.op || "select") === "select") rows = await keepHaiRows(env, q.table, rows, hai);
   let newToken;
   if (q.table === "users" && session && ["update", "upsert"].includes(q.op)) {
     // Changing your own password ends your other sessions; this one gets a new token.
@@ -206,6 +210,81 @@ async function handleDb(request, env, session) {
     return json({ data: rows[0] ?? null, error: null, ...(newToken && { token: newToken }) });
   }
   return json({ data: rows, error: null, ...(newToken && { token: newToken }) });
+}
+
+// --- HAI surveillance accounts limited to one area ----------------------
+// users.hai_scope: "ssi" -> SSI / OB-GYN follow-up only; "adult_icu",
+// "pediatric_icu" (and their "_vae" forms) -> that ICU's patients and their
+// ventilator days only. Which ICU types count as adult / paediatric comes
+// from Settings (app_config). Unscoped HAI accounts and Owner/IC see all.
+const HAI_TABLES = new Set(["hai_ssi_surveillance", "hai_ob_surveillance", "hai_icu_surveillance", "hai_vae_monitoring", "hai_monthly_indicators", "hai_care_bundle_forms"]);
+
+async function haiPlan(env, q, session) {
+  if (!session || !HAI_TABLES.has(q.table) || ["owner", "ic"].includes(session.role) || !session.haiScope?.length) return null;
+  const sc = session.haiScope;
+  const tables = new Set(["hai_care_bundle_forms"]);
+  const units = new Set();
+  for (const t of sc) {
+    if (t === "ssi") {
+      tables.add("hai_ssi_surveillance");
+      tables.add("hai_ob_surveillance");
+    }
+    if (t.startsWith("adult_icu")) units.add("adult");
+    if (t.startsWith("pediatric_icu")) units.add("pediatric");
+  }
+  let icuTypes = null;
+  if (units.size) {
+    tables.add("hai_icu_surveillance");
+    tables.add("hai_vae_monitoring");
+    const cfg = await env.DB.prepare(`SELECT hai_icu_types_adult, hai_icu_types_pediatric FROM app_config LIMIT 1`).first();
+    const list = (v) => {
+      try {
+        return JSON.parse(v || "[]");
+      } catch {
+        return [];
+      }
+    };
+    icuTypes = new Set([...(units.has("adult") ? list(cfg?.hai_icu_types_adult) : []), ...(units.has("pediatric") ? list(cfg?.hai_icu_types_pediatric) : [])]);
+  }
+  if (!tables.has(q.table)) throw new ApiError("This account only sees its own surveillance area", "FORBIDDEN");
+  return { icuTypes };
+}
+
+async function allowedIcuIds(env, hai) {
+  const { results } = await env.DB.prepare(`SELECT id, icu_type FROM hai_icu_surveillance`).all();
+  return new Set((results || []).filter((r) => hai.icuTypes.has(r.icu_type)).map((r) => r.id));
+}
+
+async function keepHaiRows(env, table, rows, hai) {
+  if (table === "hai_icu_surveillance") return rows.filter((r) => hai.icuTypes.has(r.icu_type));
+  if (table === "hai_vae_monitoring") {
+    const ids = await allowedIcuIds(env, hai);
+    return rows.filter((r) => ids.has(r.icu_surveillance_id));
+  }
+  return rows;
+}
+
+async function guardHaiWrite(env, q, hai) {
+  const op = q.op || "select";
+  if (op === "select" || !hai.icuTypes || !["hai_icu_surveillance", "hai_vae_monitoring"].includes(q.table)) return;
+  const deny = () => {
+    throw new ApiError("This account only sees its own ICU's patients", "FORBIDDEN");
+  };
+  const payload = q.payload == null ? [] : [].concat(q.payload);
+  const icu = q.table === "hai_icu_surveillance";
+  const ids = icu ? null : await allowedIcuIds(env, hai);
+  for (const r of payload) {
+    if (icu && "icu_type" in r && !hai.icuTypes.has(r.icu_type)) deny();
+    if (!icu && "icu_surveillance_id" in r && !ids.has(r.icu_surveillance_id)) deny();
+  }
+  if (op === "insert" || (op === "upsert" && !q.filters)) {
+    if (icu && payload.some((r) => !("icu_type" in r))) deny();
+    if (!icu && payload.some((r) => !("icu_surveillance_id" in r))) deny();
+    return;
+  }
+  if (!q.filters?.length) deny();
+  const target = await runQuery(env.DB, { table: q.table, op: "select", columns: icu ? "icu_type" : "icu_surveillance_id", filters: q.filters });
+  if (!target.every((r) => (icu ? hai.icuTypes.has(r.icu_type) : ids.has(r.icu_surveillance_id)))) deny();
 }
 
 // --- Kitchen-only employee health accounts -----------------------------
