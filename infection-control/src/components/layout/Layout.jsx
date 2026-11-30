@@ -204,7 +204,7 @@ export default function Layout({ children }) {
 
       <aside
         className={`fixed inset-y-0 start-0 z-30 flex w-64 flex-col border-e border-slate-200 bg-slate-100 transition-transform md:static md:translate-x-0 print:hidden ${
-          sidebarOpen ? "translate-x-0" : "-translate-x-full"
+          sidebarOpen ? "translate-x-0" : "-translate-x-full rtl:translate-x-full"
         }`}
       >
         <div className="flex items-center justify-between gap-2 border-b border-slate-200 px-4 py-4">
