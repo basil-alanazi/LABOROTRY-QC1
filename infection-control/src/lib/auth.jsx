@@ -87,6 +87,7 @@ export function AuthProvider({ children }) {
           setSession(s);
           return { ok: true };
         }
+        if (error?.code === "LOCKED" || status === 429) return { ok: false, error: "Too many wrong attempts — wait 15 minutes and try again" };
         if (error?.code === "PGRST116" || status === 401) return { ok: false, error: "Incorrect username or password" };
       }
       return { ok: false, error: "Server is busy — please try again in a moment" };

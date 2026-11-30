@@ -11,7 +11,7 @@
 // secret SESSION_SECRET (random string, set with `wrangler secret put`).
 import { TABLES } from "./schema.js";
 import { runQuery, ApiError } from "./query.js";
-import { signToken, verifyToken, sha256Hex, checkStored, storedFromSha, isShaHex } from "./auth.js";
+import { signToken, verifyToken, sha256Hex, checkStored, storedFromSha, isShaHex, passwordFingerprint } from "./auth.js";
 import { checkAccess, kitchenScoped } from "./access.js";
 
 const JSON_HEADERS = { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" };
@@ -37,8 +37,12 @@ async function getSession(request, env) {
   if (!token) return null;
   const claims = await verifyToken(token, env.SESSION_SECRET);
   if (!claims) return null;
-  const row = await env.DB.prepare(`SELECT role, active, can_view_employee_health, employee_health_scope FROM users WHERE id = ?`).bind(claims.uid).first();
+  const row = await env.DB.prepare(`SELECT role, active, can_view_employee_health, employee_health_scope, password_hash FROM users WHERE id = ?`)
+    .bind(claims.uid)
+    .first();
   if (!row || !(row.active === 1 || row.active === true || row.active === "1")) return null;
+  // Signed in before the password was changed -> that session is over.
+  if (claims.pv !== passwordFingerprint(row.password_hash)) return null;
   return {
     ...claims,
     role: row.role,
@@ -47,9 +51,50 @@ async function getSession(request, env) {
   };
 }
 
+// --- Login lockout -------------------------------------------------------
+// Wrong passwords are counted per username and per network address (in the
+// login_attempts table, which the /api/db route cannot reach). Too many in
+// LOCK_WINDOW locks that username / address out for LOCK_MINUTES.
+const LOCK_MINUTES = 15;
+const LOCK_WINDOW = 15 * 60 * 1000;
+const MAX_FAILS_USER = 5;
+// A whole hospital can share one internet address, so this one is generous.
+const MAX_FAILS_IP = 40;
+
+async function lockedFor(env, keys) {
+  const now = Date.now();
+  const marks = keys.map(() => "?").join(",");
+  const { results } = await env.DB.prepare(`SELECT locked_until FROM login_attempts WHERE key IN (${marks}) AND locked_until > ?`)
+    .bind(...keys, now)
+    .all();
+  const until = Math.max(0, ...(results || []).map((r) => r.locked_until));
+  return until > now ? Math.ceil((until - now) / 60000) : 0;
+}
+
+async function recordFail(env, key, max) {
+  const now = Date.now();
+  const row = await env.DB.prepare(`SELECT fails, first_at FROM login_attempts WHERE key = ?`).bind(key).first();
+  const fresh = !row || now - row.first_at > LOCK_WINDOW;
+  const fails = fresh ? 1 : row.fails + 1;
+  const firstAt = fresh ? now : row.first_at;
+  const lockedUntil = fails >= max ? now + LOCK_MINUTES * 60000 : 0;
+  await env.DB.prepare(
+    `INSERT INTO login_attempts (key, fails, first_at, locked_until) VALUES (?, ?, ?, ?)
+     ON CONFLICT(key) DO UPDATE SET fails = excluded.fails, first_at = excluded.first_at, locked_until = excluded.locked_until`
+  )
+    .bind(key, fails, firstAt, lockedUntil)
+    .run();
+}
+
 async function handleLogin(request, env) {
   const { username, password } = await request.json();
   if (!username || !password) return apiError(new ApiError("Incorrect username or password", "PGRST116"), 401);
+  const userKey = "u:" + String(username).trim().toLowerCase().slice(0, 100);
+  const ipKey = "ip:" + (request.headers.get("cf-connecting-ip") || "unknown");
+  const wait = await lockedFor(env, [userKey, ipKey]);
+  if (wait) {
+    return apiError(new ApiError(`Too many wrong attempts. Try again in ${wait} minute${wait === 1 ? "" : "s"}.`, "LOCKED"), 429);
+  }
   const sha = await sha256Hex(password);
   const { results } = await env.DB.prepare(`SELECT * FROM users WHERE lower(username) = lower(?) AND active = 1`)
     .bind(String(username).trim())
@@ -65,9 +110,15 @@ async function handleLogin(request, env) {
     }
     break;
   }
-  if (!row) return apiError(new ApiError("Incorrect username or password", "PGRST116"), 401);
+  if (!row) {
+    await recordFail(env, userKey, MAX_FAILS_USER);
+    await recordFail(env, ipKey, MAX_FAILS_IP);
+    return apiError(new ApiError("Incorrect username or password", "PGRST116"), 401);
+  }
+  await env.DB.prepare(`DELETE FROM login_attempts WHERE key = ?`).bind(userKey).run();
+  const fresh = await env.DB.prepare(`SELECT password_hash FROM users WHERE id = ?`).bind(row.id).first();
   const user = decodeRow("users", row);
-  const token = await signToken({ uid: user.id, role: user.role, u: user.username }, env.SESSION_SECRET);
+  const token = await signToken({ uid: user.id, role: user.role, u: user.username, pv: passwordFingerprint(fresh?.password_hash) }, env.SESSION_SECRET);
   return json({ data: { user: publicUser(user), token }, error: null });
 }
 
@@ -117,6 +168,16 @@ async function handleDb(request, env, session) {
   let rows = await runQuery(env.DB, q);
   rows = rows.map((r) => decodeRow(q.table, r));
   if (scoped && (q.op || "select") === "select") rows = await keepKitchenRows(env, q.table, rows);
+  let newToken;
+  if (q.table === "users" && session && ["update", "upsert"].includes(q.op)) {
+    // Changing your own password ends your other sessions; this one gets a new token.
+    const changed = [].concat(q.payload || []).some((r) => r && "password_hash" in r);
+    if (changed) {
+      const me = await env.DB.prepare(`SELECT password_hash FROM users WHERE id = ?`).bind(session.uid).first();
+      const fp = passwordFingerprint(me?.password_hash);
+      if (fp !== session.pv) newToken = await signToken({ uid: session.uid, role: session.role, u: session.u, pv: fp }, env.SESSION_SECRET);
+    }
+  }
   if (q.table === "users") rows = rows.map(publicUser);
   if (q.single) {
     if (rows.length !== 1) {
@@ -125,13 +186,13 @@ async function handleDb(request, env, session) {
         "PGRST116"
       );
     }
-    return json({ data: rows[0], error: null });
+    return json({ data: rows[0], error: null, ...(newToken && { token: newToken }) });
   }
   if (q.maybeSingle) {
     if (rows.length > 1) throw new ApiError("Multiple rows returned", "PGRST116");
-    return json({ data: rows[0] ?? null, error: null });
+    return json({ data: rows[0] ?? null, error: null, ...(newToken && { token: newToken }) });
   }
-  return json({ data: rows, error: null });
+  return json({ data: rows, error: null, ...(newToken && { token: newToken }) });
 }
 
 // --- Kitchen-only employee health accounts -----------------------------
@@ -282,6 +343,31 @@ async function handleFile(request, env, url) {
 // /assets/ are cached for a year; any other path that isn't a real file is
 // a client-side route, so it gets index.html (single-page app).
 const SITE_PREFIX = "_site/";
+
+// The pages may only load code, styles, images and data from this site (plus
+// Google Fonts) and only talk to this site's API, so injected content can't
+// pull in outside scripts or send data elsewhere. Inline scripts stay allowed
+// because the print windows and the antibiogram page use them.
+const PAGE_SECURITY_HEADERS = {
+  "strict-transport-security": "max-age=31536000; includeSubDomains",
+  "permissions-policy": "camera=(self), microphone=(), geolocation=(), payment=(), usb=()",
+  "cross-origin-opener-policy": "same-origin-allow-popups",
+  "content-security-policy": [
+    "default-src 'self'",
+    "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'",
+    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+    "font-src 'self' https://fonts.gstatic.com data:",
+    "img-src 'self' data: blob:",
+    "media-src 'self' blob:",
+    "connect-src 'self'",
+    "worker-src 'self' blob:",
+    "frame-src 'self' blob: data:",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    "frame-ancestors 'self'",
+  ].join("; "),
+};
 async function serveSite(request, env, pathname) {
   if (request.method !== "GET" && request.method !== "HEAD") return new Response("Method not allowed", { status: 405 });
   let key = pathname === "/" ? "index.html" : decodeURIComponent(pathname.slice(1));
@@ -299,6 +385,7 @@ async function serveSite(request, env, pathname) {
   headers.set("x-content-type-options", "nosniff");
   headers.set("x-frame-options", "SAMEORIGIN");
   headers.set("referrer-policy", "strict-origin-when-cross-origin");
+  for (const [k, v] of Object.entries(PAGE_SECURITY_HEADERS)) headers.set(k, v);
   if (request.headers.get("if-none-match") === obj.httpEtag) return new Response(null, { status: 304, headers });
   return new Response(request.method === "HEAD" ? null : obj.body, { headers });
 }
@@ -324,6 +411,7 @@ export default {
     } catch (err) {
       const status = err.code === "AUTH" ? 401 : err.code === "FORBIDDEN" ? 403 : err instanceof ApiError ? 400 : 500;
       if (status === 500) console.error(err);
+      if (status === 500) return apiError(new ApiError("Server error", "500"), 500);
       return apiError(err, status);
     }
   },

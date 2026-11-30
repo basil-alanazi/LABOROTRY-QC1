@@ -1226,4 +1226,5 @@ export const ar = {
   "items are not answered — mark them ✔ / ✘ or switch them off": "بنود ما تم الإجابة عليها — حدد ✔ / ✘ أو أطفئها",
   "items are switched off like the last round of this department.": "بنود مطفأة مثل آخر جولة لهذا القسم.",
   "rounds": "جولات",
+  "Too many wrong attempts — wait 15 minutes and try again": "محاولات خاطئة كثيرة — انتظر 15 دقيقة وحاول مرة ثانية",
 };
