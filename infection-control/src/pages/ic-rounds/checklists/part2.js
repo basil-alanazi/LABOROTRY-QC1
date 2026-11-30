@@ -1,0 +1,436 @@
+// IC round checklists, part 3 & 4 (areas built on the general policies + hospital-wide services).
+// Each item is [English, Arabic]. `areas` = sub-units to pick from (e.g. OPD clinics).
+
+export const OPD_CLINICS = [
+  ["Pediatrics", "الأطفال"],
+  ["General Surgery", "الجراحة العامة"],
+  ["Urology", "المسالك البولية"],
+  ["Internal Medicine", "الباطنية"],
+  ["OB/GYN", "النساء والولادة"],
+  ["Orthopedics", "العظام"],
+  ["ENT", "الأنف والأذن والحنجرة"],
+  ["Ophthalmology", "العيون"],
+  ["Dermatology", "الجلدية"],
+  ["Family Medicine", "طب الأسرة"],
+  ["Cardiology", "القلب"],
+  ["Neurology", "المخ والأعصاب"],
+  ["Psychiatry", "النفسية"],
+  ["Dietitian", "التغذية"],
+  ["Vaccination Clinic", "عيادة التطعيمات"],
+];
+
+export const WARDS = [
+  ["Male Ward", "جناح الرجال"],
+  ["Female Ward", "جناح النساء"],
+  ["Pediatric Ward", "جناح الأطفال"],
+  ["Maternity Ward", "جناح الولادة"],
+  ["Surgical Ward", "جناح الجراحة"],
+  ["Medical Ward", "جناح الباطنية"],
+  ["Isolation Ward", "جناح العزل"],
+];
+
+export const PART2 = [
+  {
+    key: "radiology",
+    en: "Radiology",
+    ar: "الأشعة",
+    ref: "APP-IPC-24, 15, 12, 26, 29",
+    sections: [
+      {
+        t: ["Equipment after every patient", "الأجهزة والمعدات بعد كل مريض"],
+        items: [
+          ["Imaging equipment (X-ray, ultrasound) cleaned and disinfected (LLD) after every patient and when soiled", "أجهزة التصوير (X-ray، الموجات فوق الصوتية) تُنظف وتُطهر (LLD) بعد كل مريض وعند الاتساخ"],
+          ["Portable machines cleaned and disinfected between patients", "الأجهزة المتنقلة تُنظف وتُطهر بين المرضى"],
+          ["Portable cassette / detector holder cleaned before and after every use", "حامل الشاشة/الفيلم المتنقل (cassette) يُنظف قبل وبعد كل استخدام"],
+          ["Ultrasound gel wiped off straight after use and before cleaning", "جل الموجات الصوتية يُمسح فوراً بعد الاستخدام وقبل التنظيف"],
+          ["Hospital-approved disinfectant on a wet cloth (no spraying)", "المطهر المعتمد بالمستشفى بقماشة مبللة (بدون رش)"],
+          ["Equipment cleaning log or schedule filled", "سجل أو جدول تنظيف الأجهزة معبأ"],
+        ],
+      },
+      {
+        t: ["Surfaces & environment", "الأسطح والبيئة"],
+        items: [
+          ["Control buttons and handles (high-touch surfaces) cleaned and disinfected regularly", "أزرار ومقابض الضبط بأجهزة الأشعة (أسطح عالية اللمس) تُنظف وتُطهر بانتظام"],
+          ["Examination table wiped between patients and paper cover changed", "طاولة أو سرير الفحص يُمسح بين المرضى، وتغيير الغطاء الورقي"],
+          ["Floors and surfaces clean and per the cleaning schedule", "الأرضيات والأسطح نظيفة وحسب جدول التنظيف"],
+        ],
+      },
+      {
+        t: ["Isolation patients & transport", "مرضى العزل والنقل"],
+        items: [
+          ["Radiology told the isolation type before the patient arrives", "الأشعة تُبلّغ مسبقاً بنوع العزل قبل وصول المريض"],
+          ["Portable X-ray / ultrasound used in the patient's room where possible", "استخدام أجهزة الأشعة والموجات المتنقلة بغرفة المريض عند الإمكان"],
+          ["Airborne or droplet isolation patient wears a surgical mask during transport", "مريض العزل الهوائي أو الرذاذي يلبس كمامة جراحية أثناء النقل"],
+          ["Patient returned to the room straight after the procedure", "المريض يرجع لغرفته فوراً بعد الإجراء"],
+          ["Wheelchair or trolley disinfected after moving an isolation patient", "الكرسي أو السرير المتحرك يُطهر بعد نقل مريض العزل"],
+        ],
+      },
+      {
+        t: ["Staff", "الموظفين"],
+        items: [
+          ["Hand hygiene before and after every patient", "نظافة اليدين قبل وبعد كل مريض"],
+          ["Gloves, mask and gown according to the patient type (PPE policy)", "القفازات والكمامة والمريول حسب نوع المريض (سياسة PPE)"],
+          ["Sterile gloves for interventional radiology procedures", "قفازات معقمة للإجراءات الإشعاعية التداخلية"],
+          ["Radiology staff vaccinated against hepatitis B and vaccination recorded", "موظفو الأشعة مطعّمون ضد التهاب الكبد B والتطعيم مسجّل"],
+          ["Yearly TB screening for radiology staff", "فحص السل السنوي لموظفي الأشعة"],
+        ],
+      },
+      {
+        t: ["Sharps & spills", "الأدوات الحادة والانسكابات"],
+        items: [
+          ["Contrast injection needles in puncture-resistant containers; recapping not allowed", "إبر الحقن (الصبغة) بحاويات مقاومة للثقب، وممنوع إعادة تغطيتها"],
+          ["Any blood or fluid spill handled per the spills policy", "أي انسكاب دم أو سوائل: التصرف حسب سياسة الانسكابات"],
+        ],
+      },
+    ],
+  },
+  {
+    key: "opd",
+    en: "Outpatient Clinics (OPD)",
+    ar: "العيادات الخارجية (OPD)",
+    ref: "APP-IPC-58, 27, 24, 15, 16, 18, 22, 26, 29",
+    areaLabel: ["Clinic", "العيادة"],
+    areas: OPD_CLINICS,
+    sections: [
+      {
+        t: ["Checklist", "البنود"],
+        items: [
+          ["Cough etiquette and respiratory symptom signs posted at the clinic entrance in suitable languages", "لوحات آداب السعال وتنبيه الأعراض التنفسية معلّقة بمدخل العيادات وبلغات مناسبة"],
+          ["Tissues, masks, waste bin and hand rub available at reception and the waiting area", "المناديل والكمامات وسلة النفايات وكحول اليدين متوفرة بالاستقبال ومنطقة الانتظار"],
+          ["Patient with respiratory symptoms given a surgical mask and separated where possible", "المريض بأعراض تنفسية يأخذ كمامة جراحية ويُفصل قدر الإمكان"],
+          ["Hand rub, soap and paper towels available in every examination room", "كحول اليدين والصابون والمناديل الورقية متوفرة بكل غرفة فحص"],
+          ["Hand hygiene before and after every patient (5 moments)", "نظافة اليدين قبل وبعد كل مريض (الـ 5 لحظات)"],
+          ["Examination couch wiped between patients, clean paper cover for each patient", "سرير الفحص يُمسح بين المرضى، وغطاء ورقي نظيف لكل مريض"],
+          ["Shared equipment (thermometer, stethoscope, BP machine, otoscope, glucometer) cleaned and disinfected between patients", "الأجهزة المشتركة (ترمومتر، سماعة، جهاز ضغط، أوتوسكوب، جلوكوميتر) تُنظف وتُطهر بين المرضى"],
+          ["Reusable instruments sent to CSSD; single-use items not reprocessed", "الأدوات القابلة لإعادة الاستخدام تُرسل للتعقيم المركزي، ولا تُعاد معالجة المواد أحادية الاستخدام"],
+          ["High-touch surfaces cleaned regularly and daily cleaning schedule filled", "الأسطح عالية اللمس تُنظف بانتظام وجدول التنظيف اليومي معبأ"],
+          ["Clinic curtains changed every two weeks or when soiled", "ستائر العيادات تُبدّل كل أسبوعين أو عند الاتساخ"],
+          ["Sharps containers puncture-resistant, not over-filled (≤ ¾) and carried from the top", "حاويات الأدوات الحادة مقاومة للثقب، وغير ممتلئة (≤ ¾) وتُحمل من الأعلى"],
+          ["Waste segregated (general / yellow hazardous) and bins not over-filled", "النفايات مفصولة (عادي / أصفر خطر) والحاويات غير ممتلئة"],
+          ["PPE (gloves, masks, gowns) available according to patient type", "معدات الوقاية (قفازات، كمامات، مرايل) متوفرة حسب نوع المريض"],
+          ["Staff vaccinated for hepatitis B, TB screening up to date, needle-stick reporting known", "الموظفون مطعّمون بالكبد B، وفحص السل محدّث، والتبليغ عن الوخز معروف"],
+          ["Patient educated on cough etiquette, masks and hand hygiene", "المريض يُثقّف على آداب السعال والكمامة ونظافة اليدين"],
+        ],
+      },
+    ],
+  },
+  {
+    key: "er",
+    en: "Emergency (ER)",
+    ar: "الطوارئ (ER)",
+    ref: "APP-IPC-58, 10, 14, 35, 13, 18, 22, 20, 26",
+    sections: [
+      {
+        t: ["Checklist", "البنود"],
+        items: [
+          ["Triage asks about respiratory symptoms, fever and rash at first contact", "نقطة الفرز (triage) تسأل عن الأعراض التنفسية والحرارة والطفح عند أول تلامس"],
+          ["Cough etiquette signs at the entrance; suspected patient given a mask and separated", "لوحات آداب السعال بالمدخل، ويُعطى المريض المشتبه كمامة ويُفصل"],
+          ["Isolation or negative-pressure room available and ready for airborne cases", "غرفة العزل أو ضغط سالب متوفرة وجاهزة للحالات الهوائية"],
+          ["Isolation signs posted and isolation transfer card available", "إشارات العزل معلّقة، وبطاقة نقل مريض العزل متوفرة"],
+          ["Hand hygiene applied between patients (5 moments) and hand rub at every point of care", "نظافة اليدين تُطبّق بين المرضى (اللحظات الخمس) وكحول اليدين بكل نقطة رعاية"],
+          ["PPE (gloves, gowns, fit-tested N95, goggles) available in ER", "معدات الوقاية (قفازات، مرايل، كمامات N95 مفحوصة، نظارات) متوفرة بالطوارئ"],
+          ["Aerosol-generating procedures with the fewest staff (≤ 3), door closed and terminal cleaning after", "الإجراءات المولّدة للرذاذ (AGP) تتم بأقل عدد موظفين (≤ 3) والباب مغلق وتنظيف نهائي بعدها"],
+          ["Beds and stretchers wiped between patients and paper cover changed", "الأسرّة والنقالات تُمسح بين المرضى، والغطاء الورقي يتغير"],
+          ["Shared equipment (BP, thermometer, monitor) disinfected between patients", "الأجهزة المشتركة (ضغط، حرارة، مراقب) تُطهر بين المرضى"],
+          ["ER curtains changed every two weeks or when soiled", "ستائر الطوارئ تُبدّل كل أسبوعين أو عند الاتساخ"],
+          ["Spills cleaned at once per policy; sharps containers not over-filled", "الانسكابات تُنظف فوراً حسب السياسة، وحاويات الحاد غير ممتلئة"],
+          ["Daily and terminal cleaning after isolation documented", "النظافة اليومية والنهائية بعد العزل موثّقة"],
+          ["Staff vaccinated; needle-stick and exposure reporting known", "الموظفون مطعّمون، والتبليغ عن الوخز والتعرض معروف"],
+        ],
+      },
+    ],
+  },
+  {
+    key: "wards",
+    en: "Inpatient Wards",
+    ar: "أجنحة التنويم",
+    ref: "APP-IPC-27, 10, 33, 52, 35, 46, 56, 18, 67, 16",
+    areaLabel: ["Ward", "الجناح"],
+    areas: WARDS,
+    sections: [
+      {
+        t: ["Checklist", "البنود"],
+        items: [
+          ["Hand rub at every bedside; hand hygiene before and after the patient and before aseptic procedures", "كحول اليدين متوفر بجانب كل سرير، ونظافة اليدين قبل وبعد المريض وقبل الإجراء المعقم"],
+          ["Isolation signs on the door; infectious patient in a single room when needed", "إشارات العزل معلّقة على الباب، ومريض العدوى بغرفة مفردة عند الحاجة"],
+          ["MDRO/MRSA patient on contact isolation (gown and gloves) with dedicated equipment", "مريض MDRO/MRSA معزول بتلامس (مريول وقفازات) ومعدّاته مخصصة له"],
+          ["Visitors know the rules: report to the nursing station, use PPE, no visiting other patients", "الزوار يعرفون التعليمات: التبليغ بمحطة التمريض، الوقاية، لا زيارة لمرضى آخرين"],
+          ["Peripheral cannula dated on the dressing and changed within 72 h max; transparent dressing", "الكانيولا المحيطية مؤرّخة على الضمادة وتُبدّل بعد 72 ساعة كحد أقصى، والضمادة شفافة"],
+          ["Central lines: dated dressing and daily review of need", "الخطوط الوريدية المركزية: ضمادة مؤرّخة وتقييم يومي للحاجة"],
+          ["Cannula site cleaned with 70% alcohol and left to dry before insertion; site checked often", "مكان الكانيولا مُنظف بكحول 70% ويجف قبل الإدخال، ومراقبة الموضع متكررة"],
+          ["Urinary catheter justified and reviewed daily, closed system, bag below bladder and off the floor", "القسطرة البولية لها مبرر وتُراجع يومياً، والنظام مغلق، والكيس تحت مستوى المثانة وبعيد عن الأرض"],
+          ["Urine bags emptied every 3–6 h or at ½–⅔ full into a clean container per patient", "أكياس البول تُفرّغ كل 3–6 ساعات أو عند امتلاء ½–⅔ بوعاء نظيف لكل مريض"],
+          ["Single-use items not reprocessed", "المواد أحادية الاستخدام لا تُعاد معالجتها"],
+          ["Curtains changed when soiled and after every discharge", "الستائر تُبدّل عند الاتساخ وبعد كل تخريج"],
+          ["Linen bags: yellow for contaminated/isolation, blue for ordinary; off the floor and ≤ ¾ full", "أكياس الغسيل: أصفر للملوث/العزل، أزرق للعادي، ولا تلمس الأرض ولا تتجاوز ¾"],
+          ["Sharps discarded at once in puncture-resistant containers; needles not recapped", "الأدوات الحادة تُرمى فوراً بحاويات مقاومة للثقب، ولا تُعاد تغطية الإبر"],
+          ["Terminal cleaning after every discharge from an isolation room documented", "التنظيف النهائي (terminal) بعد كل تخريج من غرفة عزل موثّق"],
+          ["Shared equipment (BP, thermometer, glucometer) disinfected between patients", "الأجهزة المشتركة (ضغط، حرارة، جلوكوميتر) تُطهر بين المرضى"],
+        ],
+      },
+    ],
+  },
+  {
+    key: "pharmacy",
+    en: "Pharmacy",
+    ar: "الصيدلية",
+    ref: "General policies",
+    sections: [
+      {
+        t: ["Storage & expired items", "التخزين والمواد المنتهية"],
+        items: [
+          ["Expired products returned to the pharmacy; near-expiry returned a month before", "المنتجات المنتهية تُرجّع للصيدلية، والقريبة من الانتهاء تُرجّع قبل شهر"],
+          ["Random expiry-date checks done and logged", "فحص عشوائي لتواريخ الانتهاء يتم، وفيه سجل"],
+          ["Sterile packs intact, indicators fine, not wet or damaged", "العبوات المعقمة سليمة الغلاف، والمؤشرات سليمة، وغير مبللة أو تالفة"],
+          ["Medicines and sterile/clean supplies in a clean area, kept apart from each other", "الأدوية والمستلزمات المعقمة/النظيفة بمنطقة نظيفة ومنفصلة عن بعض"],
+          ["Storage away from sinks, 18 cm off the floor, 5 cm from the wall, 30–45 cm below the ceiling", "التخزين بعيد عن المغاسل، 18 سم عن الأرض، 5 سم عن الجدار، 30–45 سم تحت السقف"],
+          ["Storage protects packaging integrity", "التخزين يحمي سلامة التغليف"],
+        ],
+      },
+      {
+        t: ["Multi-dose medicines", "الأدوية متعددة الجرعات"],
+        items: [
+          ["Multi-dose vial for one patient, labelled with patient name and date first opened", "القنينة متعددة الجرعات لمريض واحد، وعليها اسم المريض وتاريخ أول استخدام"],
+          ["Discarded after 28 days unless the manufacturer says otherwise", "تُرمى بعد 28 يوم ما لم تحدد الشركة غير ذلك"],
+          ["Vial used for more than one patient stays in the medication preparation area only", "القنينة المستخدمة لأكثر من مريض تبقى بمنطقة تحضير الأدوية فقط"],
+          ["Dilution and preparation with sterile single-dose solutions", "التخفيف والتحضير بمحاليل معقمة جاهزة أحادية الجرعة"],
+          ["Insulin pens for one patient only", "أقلام الإنسولين لمريض واحد فقط"],
+          ["Single-dose vials preferred over multi-dose where possible", "القنينة أحادية الجرعة مفضّلة على المتعددة قدر الإمكان"],
+        ],
+      },
+      {
+        t: ["Safe injection", "الحقن الآمن"],
+        items: [
+          ["Needles and syringes for one injection and one procedure; no reuse", "الإبر والسرنجات لحقنة وإجراء واحد، ولا إعادة استخدام"],
+          ["IV sets for one patient and discarded after use", "أطقم المحاليل لمريض واحد وتُرمى بعد الاستخدام"],
+          ["Aseptic technique when preparing injections", "تقنية معقمة عند تحضير الحقن"],
+          ["Sterile solutions (nebuliser, humidifiers) changed between patients and every 24 h for the same patient", "المحاليل المعقمة (بخاخ، مرطّبات) تتغير بين المرضى وكل 24 ساعة لنفس المريض"],
+        ],
+      },
+      {
+        t: ["Preparation & environment", "التحضير والبيئة"],
+        items: [
+          ["Preparation in a separate clean area away from patient areas", "التحضير بمنطقة نظيفة منفصلة بعيدة عن مناطق المرضى"],
+          ["Hand hygiene before preparation; sink, soap and towels available", "نظافة اليدين قبل التحضير، ومغسلة وصابون ومناديل متوفرة"],
+          ["Surfaces cleaned per a documented schedule", "الأسطح تُنظف حسب جدول موثّق"],
+          ["No eating or drinking in the work area", "لا أكل ولا شرب بمنطقة العمل"],
+          ["Waste and sharps in suitable containers", "النفايات والأدوات الحادة بحاويات مناسبة"],
+        ],
+      },
+      {
+        t: ["Staff", "الموظفين"],
+        items: [["Staff vaccinated and know how to report injuries and exposures", "الموظفون مطعّمون، ومعروف لهم التبليغ عن الإصابات والتعرض"]],
+      },
+      {
+        t: ["Extra items (general practice, not from the policies)", "بنود إضافية ليست من السياسات (من الممارسة العامة)"],
+        items: [
+          ["Medicine fridges 2–8 °C, monitored, daily temperature log filled with action when out of range", "ثلاجات الأدوية 2–8°م ومراقبة وسجل الحرارة اليومي معبأ وفيه تصرف عند الخروج عن المدى"],
+          ["Handling of hazardous or cytotoxic drugs (if any) has a procedure and protective equipment", "تعامل الصيدلية مع الأدوية الخطرة أو السامة للخلايا (إن وُجدت) له إجراء وتجهيزات حماية"],
+          ["Medicines returned from departments separated and handled by a clear procedure", "الأدوية المرتجعة من الأقسام تُفصل وتُعالج بإجراء واضح"],
+        ],
+      },
+    ],
+  },
+  {
+    key: "physio",
+    en: "Physiotherapy",
+    ar: "العلاج الطبيعي",
+    ref: "General policies",
+    sections: [
+      {
+        t: ["Hand hygiene & staff", "نظافة اليدين والموظفين"],
+        items: [
+          ["Hand hygiene before and after every patient (5 moments); hand rub at every bed / treatment station", "نظافة اليدين قبل وبعد كل مريض (الـ 5 لحظات)، وكحول اليدين متوفر بجانب كل سرير/محطة علاج"],
+          ["Sinks have soap and paper towels", "المغاسل فيها صابون ومناديل ورقية"],
+          ["Short nails, no nail polish, no jewellery on hands", "الأظافر قصيرة بدون مناكير ولا مجوهرات على اليدين"],
+          ["PPE (gloves, masks, gowns) available and used when touching wounds or secretions", "معدات الوقاية (قفازات، كمامات، مرايل) متوفرة وتُستخدم عند ملامسة جروح أو إفرازات"],
+          ["Staff vaccinated against hepatitis B and know how to report injuries and exposures", "الموظفون مطعّمون ضد الكبد B، ومعروف لهم التبليغ عن الإصابات والتعرض"],
+        ],
+      },
+      {
+        t: ["Equipment & surfaces between patients", "المعدات والأسطح بين المرضى"],
+        items: [
+          ["Treatment beds and rails cleaned and disinfected (LLD) between patients and when soiled", "أسرّة العلاج وحواجزها تُنظف وتُطهر (LLD) بين المرضى وعند الاتساخ"],
+          ["Pillows cleaned and disinfected between patients and discarded when cracked", "الوسائد تُنظف وتُطهر بين المرضى، وتُرمى عند التشقق"],
+          ["Wheelchairs cleaned and disinfected between patients", "الكراسي المتحركة تُنظف وتُطهر بين المرضى"],
+          ["Therapeutic/diagnostic ultrasound machines and probes cleaned after every use; gel wiped at once", "أجهزة الموجات الصوتية العلاجية/التشخيصية والمجسّات تُنظف بعد كل استخدام، والجل يُمسح فوراً"],
+          ["Approved disinfectant on a wet cloth, no spraying", "المطهر المعتمد بقماشة مبللة بدون رش"],
+          ["Small shared tools (reflex hammer etc.) disinfected between patients", "الأدوات الصغيرة المشتركة (مطرقة منعكسات وغيرها) تُطهر بين المرضى"],
+          ["Single-use items not reused", "المواد أحادية الاستخدام لا تُعاد استخدامها"],
+          ["Equipment cleaning log or schedule filled", "سجل أو جدول تنظيف الأجهزة معبأ"],
+        ],
+      },
+      {
+        t: ["Environment, waste & linen", "البيئة والنفايات والغسيل"],
+        items: [
+          ["High-touch surfaces (handles, tables, exercise tools) cleaned regularly; daily cleaning schedule filled", "الأسطح عالية اللمس (مقابض، طاولات، أدوات تمرين) تُنظف بانتظام وجدول التنظيف اليومي معبأ"],
+          ["Curtains changed when soiled, and every two weeks in clinic areas", "الستائر تُبدّل عند الاتساخ، وكل أسبوعين بمناطق العيادات"],
+          ["Sheets and towels changed for each patient; linen bags yellow for contaminated, blue for ordinary, ≤ ¾ full", "الشراشف والمناشف تتغير لكل مريض، وأكياس الغسيل: أصفر للملوث، أزرق للعادي، ولا تتجاوز ¾"],
+          ["Sharps containers (if any) puncture-resistant and not over-filled (≤ ¾)", "حاويات الأدوات الحادة (إن وُجدت) مقاومة للثقب وغير ممتلئة (≤ ¾)"],
+          ["Waste segregated and bins not over-filled", "النفايات مفصولة، والحاويات غير ممتلئة"],
+        ],
+      },
+      {
+        t: ["Isolation patients", "مرضى العزل"],
+        items: [
+          ["Department told the isolation status before the patient arrives", "القسم يُبلّغ مسبقاً بحالة العزل قبل وصول المريض"],
+          ["Isolation patient booked at the end of the day or with special cleaning after", "مريض العزل يأتي بموعد في نهاية الدوام أو مع تنظيف خاص بعده"],
+          ["MDRO/MRSA patient equipment dedicated or disinfected after use", "معدات المريض MDRO/MRSA مخصصة له، أو تُطهر بعد استخدامه"],
+          ["Patient with respiratory symptoms wears a surgical mask", "المريض ذو الأعراض التنفسية يلبس كمامة جراحية"],
+        ],
+      },
+      {
+        t: ["Extra items (general practice, not from the policies)", "بنود إضافية ليست من السياسات (من الممارسة العامة)"],
+        items: [
+          ["Hydrotherapy pool or equipment (if any) has a cleaning programme and water-quality testing", "حوض العلاج المائي أو معدات العلاج المائي (إن وُجدت) لها برنامج تنظيف وفحص جودة ماء"],
+          ["Exercise tools, covers and mats cleaned between patients with skin-safe products", "أدوات التمرين والأغطية والفرشات تُنظف بين المرضى وبمواد تناسب الجلد"],
+          ["TENS / electrotherapy electrodes and conductive media cleaned or replaced between patients", "أقطاب الأجهزة الكهربائية TENS ووسائط التوصيل تُنظف أو تُستبدل بين المرضى"],
+          ["Dry-needling needles (if used) single-use and discarded in sharps containers", "إبر الوخز الجاف (dry needling) إن وُجدت أحادية الاستخدام وبحاويات حادة"],
+          ["Open wounds covered before treatment", "المريض ذو الجرح المفتوح يُغطى الجرح قبل العلاج"],
+        ],
+      },
+    ],
+  },
+  {
+    key: "waste",
+    en: "Medical Waste",
+    ar: "النفايات الطبية",
+    ref: "APP-IPC-21",
+    sections: [
+      {
+        t: ["Checklist", "البنود"],
+        items: [
+          ["Enough yellow bags in enough places; hazard labels on every medical waste container", "الأكياس الصفراء متوفرة بعدد ومواقع كافية، والملصقات الخطرة على كل حاويات النفايات الطبية"],
+          ["Containers labelled with the hazard symbol and waste source", "الحاويات معنونة بشعار الخطر ومصدر النفايات"],
+          ["Segregation at source: general, yellow for infectious, red for tissue and body parts, sharps containers", "الفصل عند المصدر: عام، أصفر للمعدية، أحمر للأنسجة وأجزاء الجسم، وحاويات الحاد"],
+          ["Yellow for blood-soiled and microbiology waste, urine/stool samples and all isolation-room waste incl. gloves and masks", "الأصفر للنفايات الملوثة بالدم والميكروبيولوجية وعينات البول والبراز وكل نفايات غرف العزل والقفازات والكمامات"],
+          ["Bags closed and tied at ¾ full before transport; never opened or emptied", "الأكياس تُغلق وتُربط عند ¾ امتلاء قبل النقل، ولا تُفتح ولا يُنقل محتواها"],
+          ["Damaged or leaking bags double-bagged", "الأكياس التالفة أو المتسربة توضع بكيس مزدوج"],
+          ["Sharps containers puncture-resistant, no needles sticking out, replaced when full, blades not removed", "حاويات الحاد مقاومة للثقب، والإبر لا تبرز منها، وتُستبدل عند الامتلاء، ولا تُفك الشفرات"],
+          ["Waste workers wear heavy gloves, eye protection, mask and gown", "عمال النفايات يلبسون قفازات ثقيلة وحماية عين وكمامة ومريول"],
+          ["Nobody puts a hand into a medical waste container; not emptied into open carts", "لا أحد يدخل يده بحاوية نفايات طبية، ولا تُفرغ بعربات مفتوحة"],
+          ["Temporary waste store secured and near the loading area; carts and room cleaned and disinfected", "غرفة التخزين المؤقت للنفايات مؤمّنة وقريبة من منطقة التحميل، والعربات والغرفة تُنظف وتُطهر"],
+          ["SEPCO collects all medical waste types on a regular schedule", "شركة SEPCO تستلم كل أنواع النفايات الطبية بجدول منتظم"],
+          ["New workers trained with training records kept; waste collectors vaccinated against blood-borne diseases", "العاملون الجدد مدرّبون وسجلات التدريب محفوظة، وجامعو النفايات مطعّمون ضد الأمراض المنقولة بالدم"],
+          ["Waste incidents (needle-stick, leak) reported through OVR", "حوادث النفايات (وخز، تسرب) تُبلّغ عبر OVR"],
+        ],
+      },
+    ],
+  },
+  {
+    key: "housekeeping",
+    en: "Housekeeping & Pest Control",
+    ar: "النظافة (Housekeeping) ومكافحة الآفات",
+    ref: "APP-IPC-16, 15, 44",
+    sections: [
+      {
+        t: ["Housekeeping", "النظافة"],
+        items: [
+          ["Cleaners wear the right PPE (gown, gloves, mask, goggles) for the task", "عمال النظافة يلبسون المعدات المناسبة (مريول، قفازات، كمامة، نظارة) حسب المهمة"],
+          ["Approved disinfectant used; cleaning comes before disinfection", "يستخدمون المطهر المعتمد، والتنظيف يسبق التطهير"],
+          ["No equipment that generates aerosols is used", "لا تُستخدم معدات تولّد رذاذاً"],
+          ["Chlorine dilution and contact time per the table; chemicals never mixed", "تخفيف الكلور وزمن التماس حسب الجدول، ولا تُخلط الكيماويات"],
+          ["Hand hygiene after every cleaning task; hand hygiene supplies checked every shift", "نظافة اليدين بعد كل نشاط تنظيف، ومواد نظافة اليدين تُفحص كل وردية"],
+          ["Waste removed at ¾ full", "النفايات تُرفع عند ¾ امتلاء"],
+          ["Operating and delivery rooms cleaned after every case", "غرف العمليات والولادة تُنظف بعد كل عملية"],
+          ["Surfaces free of dust and dirt; damaged floors reported to maintenance", "الأسطح خالية من الغبار والأوساخ، والأرضيات المتضررة مبلّغ عنها للصيانة"],
+          ["No flowers or plants in immunocompromised patients' rooms", "لا زهور أو نباتات بغرف مرضى نقص المناعة"],
+          ["Cleaners trained and service available 24 hours", "عمال النظافة مدرّبون والخدمة 24 ساعة"],
+        ],
+      },
+      {
+        t: ["Pest control", "مكافحة الآفات"],
+        items: [
+          ["Pest-control staff wear PPE and are escorted by a housekeeping supervisor", "موظفو المكافحة يلبسون معدات الوقاية ويرافقهم مشرف نظافة"],
+          ["Pesticides approved, low toxicity, odourless", "المبيدات معتمدة، قليلة السمية، بدون رائحة"],
+          ["Food covered or removed before spraying; spraying in empty rooms", "الأكل يُغطى أو يُزال قبل الرش، والرش بغرف فارغة"],
+          ["Wall corners, closed base cabinets and window ledges (birds) checked", "تُفحص زوايا الجدران وخزائن القاعدة المغلقة وحواف النوافذ (الطيور)"],
+          ["Empty containers discarded in a suitable bin; pest-control visit log up to date", "العبوات الفارغة تُرمى بحاوية مناسبة، وسجل زيارات المكافحة محدّث"],
+        ],
+      },
+    ],
+  },
+  {
+    key: "negative_pressure",
+    en: "Negative Pressure Rooms",
+    ar: "غرف الضغط السالب",
+    ref: "APP-IPC-13",
+    sections: [
+      {
+        t: ["Checklist", "البنود"],
+        items: [
+          ["Daily monitoring log filled morning and evening", "سجل المراقبة اليومي معبأ صباحاً ومساءً"],
+          ["Maintenance log present and up to date (every fault documented)", "سجل الصيانة موجود ومحدّث (كل عطل موثّق)"],
+          ["Door and window always closed; ventilation running continuously", "الباب والنافذة مغلقان دائماً، والتكييف شغّال باستمرار"],
+          ["Visual alarm (display outside the room) and audible alarm work and staff respond", "الإنذار المرئي (الشاشة خارج الغرفة) والمسموع يعمل ويستجيب له الطاقم"],
+          ["On a continuous alarm: maintenance informed, patient not moved, IC informed", "عند التنبيه المستمر: يُبلّغ الصيانة، والمريض لا يُنقل، ويُبلّغ الانفكشن"],
+          ["Maintenance documents the alarm cause on the maintenance form", "الصيانة توثّق سبب الإنذار بنموذج الصيانة"],
+          ["Staff know the alarm response steps", "الموظفون يعرفون خطوات الاستجابة للإنذار"],
+        ],
+      },
+    ],
+  },
+  {
+    key: "construction",
+    en: "Construction & Renovation",
+    ar: "الإنشاءات والتجديد",
+    ref: "APP-IPC-48",
+    sections: [
+      {
+        t: ["Checklist", "البنود"],
+        items: [
+          ["IC risk assessment and permit issued before work starts", "تقييم المخاطر والتصريح من الانفكشن صادران قبل بدء العمل"],
+          ["Work area sealed off from patient areas with tight barriers", "منطقة العمل معزولة عن مناطق المرضى بحواجز محكمة"],
+          ["No dust escaping; debris covered and wrapped during transport", "الغبار لا يتطاير، والأنقاض مغطاة ومغلّفة أثناء النقل"],
+          ["Routes for people and supplies defined; no clean or sterile supplies pass through the site", "مسارات الناس والمستلزمات محددة، ولا تمر مواد نظيفة أو معقمة بمنطقة الإنشاء"],
+          ["Hand-wash sinks available; water lines flushed well after water shut-off", "مغاسل اليدين متوفرة، وخطوط المياه تُغسل جيداً بعد انقطاع المياه"],
+          ["Contractors trained on infection risks", "المقاولون مدرّبون على مخاطر العدوى"],
+          ["Construction monitoring checklist filled", "قائمة مراقبة الإنشاءات (checklist) معبأة"],
+          ["Maintenance watches for visible dust, footprints or open barriers", "الصيانة تراقب أي غبار ظاهر أو بصمات أو حواجز مفتوحة"],
+          ["Thorough cleaning before barrier removal, fungal cultures negative, IC and safety inspected before patients return", "التنظيف الشامل قبل إزالة الحاجز، والمزارع الفطرية سلبية، والانفكشن والسلامة فحصا المنطقة قبل عودة المرضى"],
+        ],
+      },
+    ],
+  },
+  {
+    key: "employee_health",
+    en: "Employee Health Clinic",
+    ar: "عيادة صحة الموظفين",
+    ref: "APP-IPC-29, 31",
+    sections: [
+      {
+        t: ["Checklist", "البنود"],
+        items: [
+          ["Health record for every employee (medical history and periodic assessment)", "سجل صحة كل موظف موجود (تاريخ طبي وتقييم دوري)"],
+          ["Hepatitis B vaccination (3 doses) and antibodies 1–2 months after recorded; non-responders managed", "تطعيم الكبد B (3 جرعات) والأجسام المضادة بعد 1–2 شهر مسجّلة، وغير المستجيبين لهم تصرف"],
+          ["Yearly influenza vaccine given to all workers", "لقاح الإنفلونزا السنوي معطى لكل العاملين"],
+          ["MMR and varicella (2 doses) for those never infected", "MMR وجدري الماء (جرعتان) للذين ما أصيبوا"],
+          ["TB screening (chest X-ray + TST) recorded and up to date", "فحص السل (أشعة صدر + TST) مسجّل ومحدّث"],
+          ["Post-exposure prophylaxis (needle-stick, blood, fluids) applied; employee informs the nursing head and IC", "الوقاية بعد التعرض (وخز، دم، سوائل) مطبّقة، والموظف يُبلّغ رئيس التمريض والانفكشن"],
+          ["List of employees exposed to infectious diseases issued by IC", "قائمة الموظفين المعرّضين للأمراض المعدية تصدر من الانفكشن"],
+          ["Sick employee returns to work only with clearance from the employee health doctor; work restrictions applied", "عودة الموظف المريض للعمل مشروطة بتصريح طبيب صحة الموظفين، وقيود العمل مطبّقة"],
+          ["Exposure incident log kept and training documented", "سجل حوادث التعرض محفوظ، والتدريب موثّق"],
+        ],
+      },
+    ],
+  },
+  {
+    key: "supply_store",
+    en: "Supply Store",
+    ar: "مخزن المستلزمات والتوريد",
+    ref: "APP-IPC-001, APP-LD-023, APP-IPC-42",
+    sections: [
+      {
+        t: ["Checklist", "البنود"],
+        items: [
+          ["IC supply requests on the Material Requisition form with approval", "طلبات مستلزمات الانفكشن بنموذج Material Requisition وبموافقة معتمدة"],
+          ["Stock sufficient (stocked, on-demand and emergency items)", "المخزون كافٍ (أصناف مخزونة وأصناف حسب الطلب وطارئة)"],
+          ["Expired or near-expiry (one month) items returned and separated", "المواد المنتهية أو القريبة من الانتهاء (قبل شهر) تُعاد وتُفصل"],
+          ["Sterile packs with intact wrapping and indicators", "العبوات المعقمة سليمة الغلاف والمؤشرات"],
+          ["Storage: 18 cm off the floor, 5 cm from the wall, 30–45 cm below the ceiling, away from sinks", "التخزين: 18 سم عن الأرض، 5 سم عن الجدار، 30–45 سم تحت السقف، بعيد عن المغاسل"],
+          ["Sterile items 25–30 cm off the floor and 45 cm from the ceiling in sterile stores", "الأدوات المعقمة 25–30 سم عن الأرض و 45 سم عن السقف بغرف التخزين المعقم"],
+        ],
+      },
+    ],
+  },
+];

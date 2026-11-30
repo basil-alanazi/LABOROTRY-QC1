@@ -7,6 +7,8 @@ import { downloadExcel } from "../../lib/exportExcel";
 import { downloadPdf } from "../../lib/exportPdf";
 import { fetchAllRows } from "../../lib/fetchAll";
 import { fmtDate } from "../../lib/dates";
+import ChecklistRound, { useChecklistRounds } from "./ChecklistRound.jsx";
+import RoundCompliance from "./RoundCompliance.jsx";
 
 const IC_ROUND_ATTACHMENTS_BUCKET = "ic-round-attachments";
 
@@ -43,6 +45,40 @@ function toReportRow(r) {
 }
 
 export default function ICRounds() {
+  const { t } = useLanguage();
+  const [tab, setTab] = useState("checklist");
+  const [findingsKey, setFindingsKey] = useState(0);
+  const checklists = useChecklistRounds();
+  const tabs = [
+    { key: "checklist", label: "Checklist Round" },
+    { key: "compliance", label: "Compliance %" },
+    { key: "findings", label: "Findings & Follow-up" },
+  ];
+  return (
+    <div className="flex flex-col gap-4">
+      <div>
+        <h1 className="text-xl font-bold text-slate-800">{t("Daily IC Rounds")}</h1>
+        <p className="text-sm text-slate-500">{t("Department checklists from the IC rounds file, compliance per department, and follow-up of NOT MET findings.")}</p>
+      </div>
+      <div className="tab-bar flex w-fit flex-wrap rounded-lg border border-slate-200 p-0.5 text-sm">
+        {tabs.map((o) => (
+          <button
+            key={o.key}
+            onClick={() => setTab(o.key)}
+            className={`rounded-md px-3 py-1.5 font-medium ${tab === o.key ? "bg-teal-600 text-white" : "text-slate-500"}`}
+          >
+            {t(o.label)}
+          </button>
+        ))}
+      </div>
+      {tab === "checklist" && <ChecklistRound {...checklists} rounds={checklists.rows} onSaved={() => setFindingsKey((k) => k + 1)} />}
+      {tab === "compliance" && <RoundCompliance rounds={checklists.rows} />}
+      {tab === "findings" && <FindingsView key={findingsKey} />}
+    </div>
+  );
+}
+
+function FindingsView() {
   const { session, config, isAdmin, canSubmitIcRounds } = useAuth();
   const { t } = useLanguage();
   const [rounds, setRounds] = useState([]);
@@ -182,8 +218,8 @@ export default function ICRounds() {
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-xl font-bold text-slate-800">{t("Daily IC Rounds")}</h1>
-          <p className="text-sm text-slate-500">{t("Quick MET / NOT MET check per department, with finding & corrective-action tracking.")}</p>
+          <h2 className="text-base font-semibold text-slate-800">{t("Findings & Follow-up")}</h2>
+          <p className="text-sm text-slate-500">{t("NOT MET items from checklist rounds land here automatically. You can also add a quick finding by hand.")}</p>
         </div>
         <div className="flex gap-2">
           <button
@@ -214,7 +250,7 @@ export default function ICRounds() {
 
       {(isAdmin || canSubmitIcRounds) && (
       <form onSubmit={handleSubmit} className="flex flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-        <h2 className="text-sm font-semibold text-slate-700">{t("New Round")}</h2>
+        <h2 className="text-sm font-semibold text-slate-700">{t("Quick finding (without checklist)")}</h2>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           <Field label={t("Date")}>
             {isAdmin ? (

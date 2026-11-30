@@ -497,9 +497,35 @@ CREATE TABLE IF NOT EXISTS "ic_rounds" (
   "deleted_by" TEXT,
   "deleted_at" TEXT,
   "created_at" TEXT,
-  "attachments" TEXT DEFAULT '[]'
+  "attachments" TEXT DEFAULT '[]',
+  "checklist_id" TEXT
 );
 CREATE INDEX IF NOT EXISTS "ic_rounds_date_idx" ON "ic_rounds" ("date");
+
+CREATE TABLE IF NOT EXISTS "ic_round_checklists" (
+  "id" TEXT PRIMARY KEY,
+  "date" TEXT,
+  "template" TEXT,
+  "department" TEXT,
+  "area" TEXT,
+  "items" TEXT DEFAULT '[]',
+  "extra" TEXT DEFAULT '[]',
+  "met" INTEGER DEFAULT 0,
+  "not_met" INTEGER DEFAULT 0,
+  "na" INTEGER DEFAULT 0,
+  "compliance" REAL,
+  "notes" TEXT DEFAULT '',
+  "follow_up_date" TEXT,
+  "dept_head" TEXT,
+  "done_by" TEXT DEFAULT '',
+  "attachments" TEXT DEFAULT '[]',
+  "deleted" INTEGER DEFAULT 0,
+  "deleted_by" TEXT,
+  "deleted_at" TEXT,
+  "created_at" TEXT
+);
+CREATE INDEX IF NOT EXISTS "ic_round_checklists_date_idx" ON "ic_round_checklists" ("date");
+CREATE INDEX IF NOT EXISTS "ic_round_checklists_template_idx" ON "ic_round_checklists" ("template");
 
 CREATE TABLE IF NOT EXISTS "ic_test_access" (
   "id" TEXT PRIMARY KEY,
