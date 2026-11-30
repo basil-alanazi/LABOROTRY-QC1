@@ -24,7 +24,7 @@ const TABS = [
 ];
 
 const emptyQuestionForm = { question_text: "", options: ["", "", "", ""], correct_index: 0 };
-const emptySetForm = { title: "", policy_no: "", pass_score: 8 };
+const emptySetForm = { title: "", policy_no: "", pass_score: 8, covers: "" };
 
 export default function IcKnowledgeTest() {
   const { session, config } = useAuth();
@@ -87,7 +87,7 @@ export default function IcKnowledgeTest() {
       return;
     }
     const set = testSets.find((s) => s.department === selectedDept);
-    setSetForm(set ? { title: set.title, policy_no: set.policy_no || "", pass_score: set.pass_score } : emptySetForm);
+    setSetForm(set ? { title: set.title, policy_no: set.policy_no || "", pass_score: set.pass_score, covers: (set.covers ?? []).join(", ") } : emptySetForm);
     supabase
       .from("ic_test_questions")
       .select("*")
@@ -176,7 +176,17 @@ export default function IcKnowledgeTest() {
     const title = setForm.title.trim() || `${selectedDept} Infection Control Test`;
     const { error } = await supabase
       .from("ic_test_sets")
-      .upsert({ department: selectedDept, title, policy_no: setForm.policy_no.trim(), pass_score: Number(setForm.pass_score) || 8, active: true }, { onConflict: "department" });
+      .upsert(
+        {
+          department: selectedDept,
+          title,
+          policy_no: setForm.policy_no.trim(),
+          pass_score: Number(setForm.pass_score) || 8,
+          covers: setForm.covers.split(",").map((x) => x.trim()).filter(Boolean),
+          active: true,
+        },
+        { onConflict: "department" }
+      );
     if (error) {
       flash({ type: "error", text: "Could not save: " + error.message });
       return;
@@ -282,6 +292,8 @@ export default function IcKnowledgeTest() {
                           {t("Left page")} ×{a.left_page_count}
                         </span>
                       )}
+                      {a.status === "started" && <span className="rounded-full bg-red-50 px-2 py-0.5 text-xs font-medium text-red-700">{t("Started, not finished")}</span>}
+                      {a.late && <span className="rounded-full bg-red-50 px-2 py-0.5 text-xs font-medium text-red-700">{t("Over time")}</span>}
                       {!a.employee_signature_path && <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-500">{t("Not signed")}</span>}
                       <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${a.passed ? "bg-emerald-50 text-emerald-700" : "bg-red-50 text-red-700"}`}>
                         {a.passed ? t("Pass") : t("Fail")}
@@ -315,7 +327,15 @@ export default function IcKnowledgeTest() {
                           <span className="rounded-full bg-amber-50 px-2 py-0.5 font-mono font-bold tracking-widest text-amber-700">{issuedCode.code}</span>
                         )}
                       </div>
-                      <AttemptAnswers attempt={a} questions={allQuestions.filter((q) => q.department === a.department && q.active !== false)} t={t} />
+                      <AttemptAnswers
+                        attempt={a}
+                        questions={
+                          Array.isArray(a.question_ids)
+                            ? a.question_ids.map((id) => allQuestions.find((q) => q.id === id)).filter(Boolean)
+                            : allQuestions.filter((q) => q.department === a.department && q.active !== false)
+                        }
+                        t={t}
+                      />
                       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                         <SignOffBlock
                           label={t("Supervisor")}
@@ -369,6 +389,13 @@ export default function IcKnowledgeTest() {
                     {t("Pass score")} ({t("out of")} {questions.length || 10})
                   </span>
                   <input type="number" min={1} max={questions.length || 10} className="input" value={setForm.pass_score} onChange={(e) => setSetForm({ ...setForm, pass_score: e.target.value })} />
+                </label>
+                <label className="flex flex-col gap-1 text-sm sm:col-span-4">
+                  <span className="font-medium text-slate-600">{t("Also for employees in (comma-separated departments)")}</span>
+                  <input className="input" placeholder="e.g. Doctor, Urology, ENT" value={setForm.covers} onChange={(e) => setSetForm({ ...setForm, covers: e.target.value })} />
+                  <span className="text-xs text-slate-400">
+                    {t("Similar names already count as the same department (NurseICU = ICU, Lab = Laboratory). Each test shows up to 20 random questions from its bank.")}
+                  </span>
                 </label>
                 <button type="submit" className="flex items-center justify-center gap-1 rounded-lg bg-teal-600 px-4 py-2 text-sm font-medium text-white hover:bg-teal-700 sm:col-span-4">
                   {t("Save Test Settings")}
@@ -521,7 +548,10 @@ function SignOffBlock({ label, existingName, signedAt, signaturePath, onSave }) 
 // The employee's answer to each question, in the test's own order, with the
 // correct answer next to any wrong one. Only shown to IC staff.
 function AttemptAnswers({ attempt, questions, t }) {
-  const given = Array.isArray(attempt.answers) ? attempt.answers : [];
+  // Older attempts stored answers by position; server-run tests store them by question id.
+  const byId = attempt.answers && !Array.isArray(attempt.answers) ? attempt.answers : null;
+  const list = Array.isArray(attempt.answers) ? attempt.answers : [];
+  const given = questions.map((q, i) => (byId ? byId[q.id] : list[i]));
   if (!questions.length) return null;
   const wrong = questions.filter((q, i) => given[i] !== q.correct_index).length;
   return (

@@ -554,7 +554,13 @@ CREATE TABLE IF NOT EXISTS "ic_test_attempts" (
   "ic_officer_name" TEXT,
   "ic_officer_signature_path" TEXT,
   "ic_officer_signed_at" TEXT,
-  "created_at" TEXT
+  "created_at" TEXT,
+  "status" TEXT,
+  "started_at" TEXT,
+  "submitted_at" TEXT,
+  "question_ids" TEXT,
+  "test_department" TEXT,
+  "late" INTEGER
 );
 CREATE INDEX IF NOT EXISTS "ic_test_attempts_employee_id_idx" ON "ic_test_attempts" ("employee_id");
 
@@ -577,6 +583,7 @@ CREATE TABLE IF NOT EXISTS "ic_test_sets" (
   "pass_score" INTEGER DEFAULT 8,
   "active" INTEGER DEFAULT 1,
   "created_at" TEXT,
+  "covers" TEXT DEFAULT '[]',
   UNIQUE ("department")
 );
 

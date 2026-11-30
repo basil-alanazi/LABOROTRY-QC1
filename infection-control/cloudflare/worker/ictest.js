@@ -1,0 +1,191 @@
+// IC knowledge test, run on the server so the phone never holds the answers.
+//
+//   POST /api/ic-test/lookup  {dept, employee_no}  -> {employee_id}      (department QR)
+//   POST /api/ic-test/info    {employee_id}        -> test summary for the start screen
+//   POST /api/ic-test/start   {employee_id}        -> {attempt_id, questions (no answers), seconds_per_question}
+//   POST /api/ic-test/submit  {attempt_id, answers, left_count} -> {score, total, passed}
+//   POST /api/ic-test/retake  {employee_id, code}  -> unlocks one more attempt
+//
+// Starting a test uses up the attempt at once, so a second page (or a reload)
+// can't start another one; Infection Control issues a retake code for that.
+// Department names are matched loosely ("NurseICU" = "ICU", "Lab" =
+// "Laboratory"), and a test can also list extra departments it covers.
+import { ApiError } from "./query.js";
+
+const QUESTIONS_PER_TEST = 20;
+export const SECONDS_PER_QUESTION = 30;
+const GRACE_SECONDS = 90;
+
+const SYNONYMS = { laboratory: "lab", er: "emergency", ertriage: "emergency", emergencyroom: "emergency", operatingroom: "or", theatre: "or", housekeeping: "housekeeping" };
+export function deptKey(s) {
+  let k = String(s || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+  if (k.startsWith("nurse") && k.length > 5) k = k.slice(5);
+  return SYNONYMS[k] || k;
+}
+
+const parseList = (v) => {
+  if (Array.isArray(v)) return v;
+  try {
+    const x = JSON.parse(v || "[]");
+    return Array.isArray(x) ? x : [];
+  } catch {
+    return [];
+  }
+};
+
+async function activeSets(env) {
+  const { results } = await env.DB.prepare(`SELECT * FROM ic_test_sets WHERE active = 1`).all();
+  return results || [];
+}
+
+// The test set an employee of department `dept` takes.
+export async function setForDepartment(env, dept) {
+  const k = deptKey(dept);
+  const sets = await activeSets(env);
+  return sets.find((s) => deptKey(s.department) === k) || sets.find((s) => parseList(s.covers).some((c) => deptKey(c) === k)) || null;
+}
+
+async function employeeById(env, id) {
+  if (!id || typeof id !== "string") throw new ApiError("Employee not found", "NOT_FOUND");
+  const emp = await env.DB.prepare(`SELECT id, name, department, active FROM employees WHERE id = ?`).bind(id).first();
+  if (!emp || emp.active === 0) throw new ApiError("Employee not found", "NOT_FOUND");
+  return emp;
+}
+
+async function attemptState(env, emp) {
+  const acc = await env.DB.prepare(`SELECT id, max_attempts, retake_code FROM ic_test_access WHERE employee_id = ?`).bind(emp.id).first();
+  const { results } = await env.DB.prepare(`SELECT id, score, total, passed, status, created_at FROM ic_test_attempts WHERE employee_id = ? ORDER BY created_at DESC`).bind(emp.id).all();
+  const attempts = results || [];
+  return { acc, attempts, used: attempts.length, max: acc?.max_attempts ?? 1 };
+}
+
+function shuffle(a) {
+  const r = [...a];
+  for (let i = r.length - 1; i > 0; i--) {
+    const j = crypto.getRandomValues(new Uint32Array(1))[0] % (i + 1);
+    [r[i], r[j]] = [r[j], r[i]];
+  }
+  return r;
+}
+
+const nowIso = () => new Date().toISOString();
+
+async function lookup(env, body) {
+  const no = String(body.employee_no || "").trim();
+  if (!no || !body.dept) throw new ApiError("Employee number not found", "NOT_FOUND");
+  const set = await setForDepartment(env, body.dept);
+  const { results } = await env.DB.prepare(`SELECT id, department, active FROM employees WHERE employee_no = ?`).bind(no).all();
+  const target = set ? set.id : null;
+  for (const e of results || []) {
+    if (e.active === 0) continue;
+    const mine = await setForDepartment(env, e.department);
+    if ((target && mine && mine.id === target) || (!target && deptKey(e.department) === deptKey(body.dept))) return { employee_id: e.id };
+  }
+  throw new ApiError("Employee number not found in this department", "NOT_FOUND");
+}
+
+async function info(env, body) {
+  const emp = await employeeById(env, body.employee_id);
+  const set = await setForDepartment(env, emp.department);
+  const st = await attemptState(env, emp);
+  let count = 0;
+  if (set) {
+    const r = await env.DB.prepare(`SELECT count(*) n FROM ic_test_questions WHERE department = ? AND active = 1`).bind(set.department).first();
+    count = Math.min(r?.n || 0, QUESTIONS_PER_TEST);
+  }
+  const last = st.attempts[0];
+  return {
+    employee: { name: emp.name, department: emp.department },
+    set: set ? { title: set.title, policy_no: set.policy_no, pass_score: Math.min(set.pass_score, count || set.pass_score), questions: count } : null,
+    seconds_per_question: SECONDS_PER_QUESTION,
+    attempts_used: st.used,
+    max_attempts: st.max,
+    last: last ? { score: last.score, total: last.total, passed: !!last.passed, unfinished: last.status === "started" } : null,
+  };
+}
+
+async function start(env, body) {
+  const emp = await employeeById(env, body.employee_id);
+  const set = await setForDepartment(env, emp.department);
+  if (!set) throw new ApiError("No test is configured for your department", "NOT_FOUND");
+  const st = await attemptState(env, emp);
+  if (st.used >= st.max) throw new ApiError("You have already used your attempt. Ask Infection Control for a retake code.", "LOCKED");
+  const { results } = await env.DB.prepare(`SELECT id, question_text, options FROM ic_test_questions WHERE department = ? AND active = 1`).bind(set.department).all();
+  const picked = shuffle(results || []).slice(0, QUESTIONS_PER_TEST);
+  if (!picked.length) throw new ApiError("No test is configured for your department", "NOT_FOUND");
+  const id = crypto.randomUUID();
+  // The attempt is recorded the moment the test starts.
+  await env.DB.prepare(
+    `INSERT INTO ic_test_attempts (id, employee_id, department, answers, left_page_count, score, total, passed, status, started_at, question_ids, test_department, created_at)
+     VALUES (?, ?, ?, '{}', 0, 0, ?, 0, 'started', ?, ?, ?, ?)`
+  )
+    .bind(id, emp.id, emp.department, picked.length, nowIso(), JSON.stringify(picked.map((q) => q.id)), set.department, nowIso())
+    .run();
+  return {
+    attempt_id: id,
+    seconds_per_question: SECONDS_PER_QUESTION,
+    questions: picked.map((q) => ({ id: q.id, text: q.question_text, options: shuffle(parseList(q.options).map((text, i) => ({ i, text }))) })),
+  };
+}
+
+async function submit(env, body) {
+  const att = await env.DB.prepare(`SELECT * FROM ic_test_attempts WHERE id = ?`).bind(String(body.attempt_id || "")).first();
+  if (!att || att.status !== "started") throw new ApiError("This test was already submitted", "LOCKED");
+  const ids = parseList(att.question_ids);
+  const marks = ids.map(() => "?").join(",");
+  const { results } = await env.DB.prepare(`SELECT id, correct_index FROM ic_test_questions WHERE id IN (${marks})`).bind(...ids).all();
+  const correct = Object.fromEntries((results || []).map((q) => [q.id, q.correct_index]));
+  const given = body.answers && typeof body.answers === "object" ? body.answers : {};
+  const answers = {};
+  let score = 0;
+  for (const qid of ids) {
+    const a = Number.isInteger(given[qid]) ? given[qid] : null;
+    answers[qid] = a;
+    if (a !== null && a === correct[qid]) score++;
+  }
+  const set = await env.DB.prepare(`SELECT pass_score FROM ic_test_sets WHERE department = ?`).bind(att.test_department).first();
+  const total = ids.length;
+  const passed = score >= Math.min(set?.pass_score ?? 8, total);
+  const limitMs = (total * SECONDS_PER_QUESTION + GRACE_SECONDS) * 1000;
+  const late = Date.now() - Date.parse(att.started_at) > limitMs;
+  const left = Math.max(0, Math.min(99, Number(body.left_count) || 0));
+  await env.DB.prepare(
+    `UPDATE ic_test_attempts SET answers = ?, score = ?, total = ?, passed = ?, left_page_count = ?, status = 'submitted', submitted_at = ?, late = ? WHERE id = ? AND status = 'started'`
+  )
+    .bind(JSON.stringify(answers), score, total, passed ? 1 : 0, left, nowIso(), late ? 1 : 0, att.id)
+    .run();
+  return { score, total, passed, late };
+}
+
+async function retake(env, body) {
+  const emp = await employeeById(env, body.employee_id);
+  const st = await attemptState(env, emp);
+  const code = String(body.code || "").trim().toUpperCase();
+  // 5 wrong codes lock retakes for this employee for 15 minutes.
+  const key = "rc:" + emp.id;
+  const lock = await env.DB.prepare(`SELECT fails, first_at, locked_until FROM login_attempts WHERE key = ?`).bind(key).first();
+  if (lock && lock.locked_until > Date.now()) throw new ApiError("Too many wrong codes. Try again in 15 minutes.", "LOCKED");
+  if (!st.acc?.retake_code || !code || code !== String(st.acc.retake_code).toUpperCase()) {
+    const fresh = !lock || Date.now() - lock.first_at > 15 * 60000;
+    const fails = fresh ? 1 : lock.fails + 1;
+    await env.DB.prepare(
+      `INSERT INTO login_attempts (key, fails, first_at, locked_until) VALUES (?, ?, ?, ?)
+       ON CONFLICT(key) DO UPDATE SET fails = excluded.fails, first_at = excluded.first_at, locked_until = excluded.locked_until`
+    )
+      .bind(key, fails, fresh ? Date.now() : lock.first_at, fails >= 5 ? Date.now() + 15 * 60000 : 0)
+      .run();
+    throw new ApiError("Incorrect code", "BAD_CODE");
+  }
+  await env.DB.prepare(`DELETE FROM login_attempts WHERE key = ?`).bind(key).run();
+  await env.DB.prepare(`UPDATE ic_test_access SET max_attempts = ?, retake_code = NULL, updated_at = ? WHERE id = ?`).bind(st.max + 1, nowIso(), st.acc.id).run();
+  return { max_attempts: st.max + 1 };
+}
+
+const ROUTES = { lookup, info, start, submit, retake };
+
+export async function handleIcTest(request, env, name) {
+  const fn = ROUTES[name];
+  if (!fn || request.method !== "POST") throw new ApiError("Not found", "404");
+  const body = await request.json().catch(() => ({}));
+  return fn(env, body || {});
+}

@@ -1227,4 +1227,8 @@ export const ar = {
   "items are switched off like the last round of this department.": "بنود مطفأة مثل آخر جولة لهذا القسم.",
   "rounds": "جولات",
   "Too many wrong attempts — wait 15 minutes and try again": "محاولات خاطئة كثيرة — انتظر 15 دقيقة وحاول مرة ثانية",
+  "Started, not finished": "بدأ ولم يكمل",
+  "Over time": "تجاوز الوقت",
+  "Also for employees in (comma-separated departments)": "يشمل بعد موظفي الأقسام (افصل بفاصلة)",
+  "Similar names already count as the same department (NurseICU = ICU, Lab = Laboratory). Each test shows up to 20 random questions from its bank.": "الأسماء المتشابهة تنحسب نفس القسم تلقائياً (NurseICU = ICU، Lab = Laboratory). كل اختبار يعرض حتى 20 سؤال عشوائي من بنك أسئلته.",
 };

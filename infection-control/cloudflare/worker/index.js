@@ -13,6 +13,7 @@ import { TABLES } from "./schema.js";
 import { runQuery, ApiError } from "./query.js";
 import { signToken, verifyToken, sha256Hex, checkStored, storedFromSha, isShaHex, passwordFingerprint } from "./auth.js";
 import { checkAccess, kitchenScoped } from "./access.js";
+import { handleIcTest } from "./ictest.js";
 
 const JSON_HEADERS = { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" };
 
@@ -498,10 +499,11 @@ export default {
       if (pathname === "/api/db" && request.method === "POST") return await handleDb(request, env, session);
       if (pathname.startsWith("/api/storage/") && request.method === "PUT") return await handleUpload(request, env, session, url);
       if (pathname === "/api/storage-remove" && request.method === "POST") return await handleRemove(request, env, session);
+      if (pathname.startsWith("/api/ic-test/")) return json({ data: await handleIcTest(request, env, pathname.slice(13)), error: null });
       if (pathname === "/api/health") return json({ ok: true });
       return apiError(new ApiError("Not found", "404"), 404);
     } catch (err) {
-      const status = err.code === "AUTH" ? 401 : err.code === "FORBIDDEN" ? 403 : err instanceof ApiError ? 400 : 500;
+      const status = err.code === "AUTH" ? 401 : err.code === "FORBIDDEN" ? 403 : err.code === "NOT_FOUND" ? 404 : err instanceof ApiError ? 400 : 500;
       if (status === 500) console.error(err);
       if (status === 500) return apiError(new ApiError("Server error", "500"), 500);
       return apiError(err, status);
