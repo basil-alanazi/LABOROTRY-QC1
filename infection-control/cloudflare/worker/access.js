@@ -83,6 +83,37 @@ export function kitchenScoped(q, session) {
   return true;
 }
 
+// Staff (non Owner/IC) accounts: which tables each permission opens. The
+// sidebar already hides other pages; this makes the server refuse them too,
+// so a staff password can't be used to read or change data from pages that
+// account was never given.
+const STAFF_EVERYONE = new Set([
+  "app_config", // site settings (read only, see below)
+  "users", // names for messages (no password hashes; writes limited below)
+  "messages",
+  "ipc_calendar_tasks",
+  "stock_items",
+  "stock_requests",
+  "stock_daily_checks",
+  "vaccine_lots",
+  "health_item_types",
+  "baladiya_licenses",
+]);
+const STAFF_READ_ONLY = new Set(["app_config", "health_item_types", "baladiya_licenses"]);
+const STAFF_BY_FLAG = [
+  { flag: "hai", tables: ["hai_ssi_surveillance", "hai_icu_surveillance", "hai_ob_surveillance", "hai_vae_monitoring", "hai_monthly_indicators", "hai_care_bundle_forms"] },
+  { flag: "icRounds", tables: ["ic_rounds", "ic_round_checklists"] },
+  { flag: "nursingRounds", tables: ["nursing_rounds"] },
+  { flag: "qualityRounds", tables: ["quality_rounds", "quality_policy_tracker"] },
+];
+
+function staffMayUse(q, session) {
+  const t = q.table;
+  if (EMPLOYEE_HEALTH.has(t)) return true; // decided by the employee health rule above
+  if (STAFF_EVERYONE.has(t)) return !(STAFF_READ_ONLY.has(t) && (q.op || "select") !== "select");
+  return STAFF_BY_FLAG.some((g) => session.flags?.[g.flag] && g.tables.includes(t));
+}
+
 export function checkAccess(q, session) {
   const op = q.op || "select";
   for (const f of q.filters || []) if (f[1] === "password_hash") forbid();
@@ -131,7 +162,23 @@ export function checkAccess(q, session) {
     throw new ApiError("Not signed in", "AUTH");
   }
 
-  if (IC_ONLY.has(q.table) && !ADMIN_ROLES.has(session.role)) forbid("Only the Infection Control team can open this page");
+  if (IC_ONLY.has(q.table) && !ADMIN_ROLES.has(session.role)) {
+    try {
+      return checkAccess(q, null); // e.g. a signed-in phone opening the lecture attendance QR
+    } catch {
+      forbid("Only the Infection Control team can open this page");
+    }
+  }
+
+  if (!ADMIN_ROLES.has(session.role) && !staffMayUse(q, session)) {
+    // Whatever the public QR pages may do (IC test, lecture attendance) stays
+    // possible from a signed-in phone too.
+    try {
+      return checkAccess(q, null);
+    } catch {
+      forbid("This account does not have access to this page");
+    }
+  }
 
   if (q.table === "users" && op !== "select") {
     if (ADMIN_ROLES.has(session.role)) return;
