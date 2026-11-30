@@ -242,6 +242,14 @@ export function createCloudflareClient() {
       logout() {
         setToken(null);
       },
+      // IC knowledge test (runs on the server; see cloudflare/worker/ictest.js)
+      icTest(name, body) {
+        return call(`/api/ic-test/${name}`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify(body || {}),
+        });
+      },
       hasToken: () => !!getToken(),
     },
   };

@@ -25,10 +25,8 @@ const ANON_READ = {
   employee_nsi_followups: "employee_id",
   employee_refusal_forms: "employee_id",
   employee_acceptance_forms: "employee_id",
-  ic_test_sets: "department",
-  ic_test_questions: "department",
-  ic_test_access: "employee_id",
-  ic_test_attempts: "employee_id",
+  // The IC test itself runs through /api/ic-test (see ictest.js): questions,
+  // correct answers and retake codes never go to the phone.
   // The lecture attendance page (public QR) shows the lecture it is for.
   lectures: "id",
 };
@@ -148,16 +146,10 @@ export function checkAccess(q, session) {
       const rows = [].concat(q.payload || []);
       if (rows.length === 1 && Object.keys(rows[0]).every((k) => ATTENDANCE_COLS.has(k))) return;
     }
-    // The public test page saves the attempt and can redeem a retake code.
-    if (op === "insert" && q.table === "ic_test_attempts") return;
-    // ...and attach the employee's signature to the attempt it just saved.
+    // The public test page attaches the employee's signature to the attempt it just saved.
     if (op === "update" && q.table === "ic_test_attempts" && eqValue(q, "id")) {
       const keys = Object.keys(q.payload || {});
       if (keys.length && keys.every((k) => k === "employee_signature_path")) return;
-    }
-    if (op === "update" && q.table === "ic_test_access" && eqValue(q, "id")) {
-      const keys = Object.keys(q.payload || {});
-      if (keys.every((k) => k === "max_attempts" || k === "retake_code")) return;
     }
     throw new ApiError("Not signed in", "AUTH");
   }

@@ -22,18 +22,15 @@ export default function StartIcTest() {
     if (!no) return;
     setBusy(true);
     setError("");
-    const { data, error: err } = await supabase
-      .from("employees")
-      .select("id, department, active")
-      .eq("employee_no", no)
-      .eq("department", department);
+    // Matched on the server: similar department names count as the same
+    // ("NurseICU" = "ICU"), plus any departments the test is set to cover.
+    const { data, error: err } = await supabase.cf.icTest("lookup", { dept: department, employee_no: no });
     setBusy(false);
-    const emp = (data ?? []).find((r) => r.active !== false);
-    if (err || !emp) {
+    if (err || !data?.employee_id) {
       setError(t("Employee number not found in this department. Check the number or contact Infection Control."));
       return;
     }
-    navigate(`/employee-test/${emp.id}`, { replace: true });
+    navigate(`/employee-test/${data.employee_id}`, { replace: true });
   }
 
   return (

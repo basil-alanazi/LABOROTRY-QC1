@@ -7,223 +7,165 @@ import SignaturePad from "../../components/SignaturePad";
 import rabiaLogo from "../../assets/rabia-logo.jpg";
 
 const SIGNATURES_BUCKET = "employee-health-attachments";
-const TEST_SECONDS = 10 * 60;
 const MAX_LEAVES = 2;
 
-// Public — reached by scanning the employee's own QR badge (same one used
-// for the read-only EmployeeProfile), no login required. The test shown is
-// whichever one is configured for the employee's own department.
+// Public — reached from the department test QR or the employee's badge.
+// The test runs on the server (cloudflare/worker/ictest.js): the phone only
+// gets the questions, never the correct answers, and starting the test uses
+// up the attempt — a second page or a reload can't start another one.
+// One question at a time, a fixed time per question, no going back.
 export default function TakeIcTest() {
   const { employeeId } = useParams();
-  // The test is always shown in English, whatever language the phone or the
-  // staff portal is set to, and the browser is told not to auto-translate it.
   useEnglishOnlyPage();
-  const t = (s) => s;
-  const [loading, setLoading] = useState(true);
-  const [employee, setEmployee] = useState(null);
-  const [testSet, setTestSet] = useState(null);
-  const [questions, setQuestions] = useState([]);
-  const [access, setAccess] = useState(null);
-  const [attemptsUsed, setAttemptsUsed] = useState(0);
-  const [lastAttempt, setLastAttempt] = useState(null);
-  const [notFound, setNotFound] = useState(false);
+  const api = (name, body) => supabase.cf.icTest(name, body);
 
+  const [loading, setLoading] = useState(true);
+  const [info, setInfo] = useState(null);
+  const [notFound, setNotFound] = useState(false);
   const [phase, setPhase] = useState("intro"); // intro | running | result
-  const [answers, setAnswers] = useState([]);
-  const [secondsLeft, setSecondsLeft] = useState(TEST_SECONDS);
-  const [result, setResult] = useState(null); // { score, total, passed, perQuestion }
+  const [test, setTest] = useState(null); // { attempt_id, questions, seconds_per_question }
+  const [index, setIndex] = useState(0);
+  const [secondsLeft, setSecondsLeft] = useState(0);
+  const [result, setResult] = useState(null);
+  const [error, setError] = useState("");
+  const [starting, setStarting] = useState(false);
+  const [leftCount, setLeftCount] = useState(0);
+  const [endedForLeaving, setEndedForLeaving] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
-  const [error, setError] = useState("");
-  const [retakeCodeInput, setRetakeCodeInput] = useState("");
+  const [retakeCode, setRetakeCode] = useState("");
   const [retakeError, setRetakeError] = useState("");
-  // Each attempt gets its own question order and option order. `shown` holds,
-  // for each displayed question, the original question index and the
-  // original option index behind each displayed option.
-  const [shown, setShown] = useState([]);
-  const [leftCount, setLeftCount] = useState(0);
-  const leftCountRef = useRef(0);
-  leftCountRef.current = leftCount;
-  const [endedForLeaving, setEndedForLeaving] = useState(false);
+  const answersRef = useRef({});
+  const [, setTick] = useState(0); // re-render after choosing an answer
+  const leftRef = useRef(0);
+  const finishingRef = useRef(false);
   const signatureRef = useRef(null);
-  const timerRef = useRef(null);
 
   async function load() {
     setLoading(true);
-    const { data: emp } = await supabase.from("employees").select("*").eq("id", employeeId).single();
-    if (!emp) {
-      setNotFound(true);
-      setLoading(false);
-      return;
-    }
-    setEmployee(emp);
-    const [{ data: sets }, { data: qs }, { data: acc }, { data: attempts }] = await Promise.all([
-      supabase.from("ic_test_sets").select("*").eq("department", emp.department).eq("active", true),
-      supabase.from("ic_test_questions").select("*").eq("department", emp.department).eq("active", true).order("sort_order"),
-      supabase.from("ic_test_access").select("*").eq("employee_id", employeeId),
-      supabase.from("ic_test_attempts").select("*").eq("employee_id", employeeId).order("created_at", { ascending: false }),
-    ]);
-    setTestSet((sets ?? [])[0] || null);
-    setQuestions(qs ?? []);
-    setAccess((acc ?? [])[0] || null);
-    setAttemptsUsed((attempts ?? []).length);
-    setLastAttempt((attempts ?? [])[0] || null);
-    setAnswers(new Array((qs ?? []).length).fill(null));
+    const { data, error: err } = await api("info", { employee_id: employeeId });
+    if (err || !data) setNotFound(true);
+    else setInfo(data);
     setLoading(false);
   }
-
   useEffect(() => {
     load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [employeeId]);
 
-  const maxAttempts = access?.max_attempts ?? 1;
-  const locked = attemptsUsed >= maxAttempts;
+  const locked = info && info.attempts_used >= info.max_attempts;
 
-  function shuffle(arr) {
-    const a = [...arr];
-    for (let i = a.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [a[i], a[j]] = [a[j], a[i]];
+  async function startTest() {
+    setStarting(true);
+    setError("");
+    const { data, error: err } = await api("start", { employee_id: employeeId });
+    setStarting(false);
+    if (err || !data) {
+      setError(err?.message || "Could not start the test");
+      load();
+      return;
     }
-    return a;
-  }
-
-  function startTest() {
-    setShown(
-      shuffle(questions.map((_, i) => i)).map((qi) => ({
-        qi,
-        opts: shuffle((questions[qi].options ?? []).map((_, oi) => oi)),
-      }))
-    );
+    answersRef.current = {};
+    leftRef.current = 0;
+    finishingRef.current = false;
     setLeftCount(0);
     setEndedForLeaving(false);
-    attemptIdRef.current = null;
-    recordPromiseRef.current = null;
-    setSaved(false);
-    setAnswers(new Array(questions.length).fill(null));
-    setSecondsLeft(TEST_SECONDS);
+    setTest(data);
+    setIndex(0);
+    setSecondsLeft(data.seconds_per_question);
     setPhase("running");
   }
 
+  async function finishTest(forLeaving = false) {
+    if (finishingRef.current || !test) return;
+    finishingRef.current = true;
+    if (forLeaving) setEndedForLeaving(true);
+    setPhase("result");
+    for (let tries = 0; tries < 4; tries++) {
+      const { data, error: err } = await api("submit", { attempt_id: test.attempt_id, answers: answersRef.current, left_count: leftRef.current });
+      if (data) {
+        setResult(data);
+        return;
+      }
+      if (err?.code === "LOCKED") {
+        setError("This test was already submitted.");
+        return;
+      }
+      await new Promise((r) => setTimeout(r, 1500 * (tries + 1)));
+    }
+    setError("Could not send your answers — check your connection and tell Infection Control.");
+  }
+
+  function next() {
+    if (!test) return;
+    if (index + 1 >= test.questions.length) finishTest();
+    else {
+      setIndex((i) => i + 1);
+      setSecondsLeft(test.seconds_per_question);
+    }
+  }
+  const nextRef = useRef(next);
+  nextRef.current = next;
+
+  // Per-question countdown: when it runs out the test moves on by itself.
   useEffect(() => {
     if (phase !== "running") return;
-    timerRef.current = setInterval(() => {
+    const id = setInterval(() => {
       setSecondsLeft((s) => {
         if (s <= 1) {
-          clearInterval(timerRef.current);
-          finishTest();
+          setTimeout(() => nextRef.current(), 0);
           return 0;
         }
         return s - 1;
       });
     }, 1000);
-    return () => clearInterval(timerRef.current);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [phase]);
+    return () => clearInterval(id);
+  }, [phase, index]);
 
-  // Leaving the test (switching app/tab, locking the phone, going back) is
-  // not allowed: the first time shows a warning, the second ends the test
-  // with the answers given so far. Each leave is saved with the attempt.
+  // Leaving the test counts: switching app or tab, split screen / pop-up
+  // window (the page loses focus), locking the phone, or the back button.
+  // The first time shows a warning; the second ends the test.
   useEffect(() => {
     if (phase !== "running") return;
-    let count = 0;
-    function onHidden() {
-      if (document.visibilityState !== "hidden") return;
-      count += 1;
-      setLeftCount(count);
-      if (count >= MAX_LEAVES) {
-        setEndedForLeaving(true);
-        finishTest();
-      }
+    let lastLeave = 0;
+    function left() {
+      const now = Date.now();
+      if (now - lastLeave < 1500) return; // one leave can fire several events
+      lastLeave = now;
+      leftRef.current += 1;
+      setLeftCount(leftRef.current);
+      if (leftRef.current >= MAX_LEAVES) finishTest(true);
     }
-    function onBeforeUnload(e) {
+    const onVis = () => document.visibilityState === "hidden" && left();
+    const onBlur = () => left();
+    const onUnload = (e) => {
       e.preventDefault();
       e.returnValue = "";
-    }
-    // Swallow the phone's back button while the test runs.
+    };
     history.pushState({ icTest: true }, "");
-    function onPopState() {
+    const onPop = () => {
       history.pushState({ icTest: true }, "");
-      count += 1;
-      setLeftCount(count);
-      if (count >= MAX_LEAVES) {
-        setEndedForLeaving(true);
-        finishTest();
-      }
-    }
-    document.addEventListener("visibilitychange", onHidden);
-    window.addEventListener("beforeunload", onBeforeUnload);
-    window.addEventListener("popstate", onPopState);
+      left();
+    };
+    const block = (e) => e.preventDefault();
+    document.addEventListener("visibilitychange", onVis);
+    window.addEventListener("blur", onBlur);
+    window.addEventListener("beforeunload", onUnload);
+    window.addEventListener("popstate", onPop);
+    document.addEventListener("copy", block);
+    document.addEventListener("contextmenu", block);
     return () => {
-      document.removeEventListener("visibilitychange", onHidden);
-      window.removeEventListener("beforeunload", onBeforeUnload);
-      window.removeEventListener("popstate", onPopState);
+      document.removeEventListener("visibilitychange", onVis);
+      window.removeEventListener("blur", onBlur);
+      window.removeEventListener("beforeunload", onUnload);
+      window.removeEventListener("popstate", onPop);
+      document.removeEventListener("copy", block);
+      document.removeEventListener("contextmenu", block);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase]);
 
-  function selectAnswer(qIndex, optionIndex) {
-    setAnswers((prev) => prev.map((a, i) => (i === qIndex ? optionIndex : a)));
-  }
-
-  // answers[] is kept in the original question order with original option
-  // indexes, so saved attempts look the same as before shuffling existed.
-  const answersRef = useRef([]);
-  answersRef.current = answers;
-  const shownRef = useRef([]);
-  shownRef.current = shown;
-
-  function finishTest() {
-    clearInterval(timerRef.current);
-    const given = answersRef.current;
-    const order = shownRef.current.length ? shownRef.current.map((s) => s.qi) : questions.map((_, i) => i);
-    let score = 0;
-    const perQuestion = order.map((qi) => {
-      const q = questions[qi];
-      const correct = given[qi] === q.correct_index;
-      if (correct) score += 1;
-      return { question: q, chosen: given[qi], correct };
-    });
-    const total = questions.length;
-    const passed = score >= (testSet?.pass_score ?? 8);
-    const res = { score, total, passed, perQuestion };
-    setResult(res);
-    if (!attemptIdRef.current && !recordPromiseRef.current) recordAttempt(res, given, leftCountRef.current);
-    setPhase("result");
-  }
-
-  // The result is saved as soon as the test ends (finishTest), so it reaches
-  // Infection Control even if the employee closes the page before signing.
-  // The signature is then attached to that saved attempt.
-  const attemptIdRef = useRef(null);
-  const recordPromiseRef = useRef(null);
-
-  function recordAttempt(res, given, leaves) {
-    recordPromiseRef.current = (async () => {
-      const { data, error: insErr } = await supabase
-        .from("ic_test_attempts")
-        .insert({
-          employee_id: employee.id,
-          department: employee.department,
-          answers: given,
-          left_page_count: leaves,
-          score: res.score,
-          total: res.total,
-          passed: res.passed,
-        })
-        .select()
-        .single();
-      if (insErr) throw insErr;
-      attemptIdRef.current = data?.id ?? null;
-      setAttemptsUsed((n) => n + 1);
-      return data;
-    })();
-    recordPromiseRef.current.catch(() => {});
-    return recordPromiseRef.current;
-  }
-
-  async function handleSaveAttempt() {
+  async function handleSaveSignature() {
     if (!signatureRef.current?.hasSignature()) {
       setError("Your signature is required to save the result");
       return;
@@ -231,18 +173,11 @@ export default function TakeIcTest() {
     setSaving(true);
     setError("");
     try {
-      // Wait for the automatic save; retry it if it failed (e.g. no signal).
-      try {
-        await recordPromiseRef.current;
-      } catch {
-        await recordAttempt(result, answersRef.current, leftCountRef.current);
-      }
-      if (!attemptIdRef.current) throw new Error("result was not saved");
       const blob = await signatureRef.current.toBlob();
-      const path = `ic-test-signatures/${employee.id}/${Date.now()}.png`;
+      const path = `ic-test-signatures/${employeeId}/${Date.now()}.png`;
       const { error: upErr } = await supabase.storage.from(SIGNATURES_BUCKET).upload(path, blob);
       if (upErr) throw upErr;
-      const { error: updErr } = await supabase.from("ic_test_attempts").update({ employee_signature_path: path }).eq("id", attemptIdRef.current);
+      const { error: updErr } = await supabase.from("ic_test_attempts").update({ employee_signature_path: path }).eq("id", test.attempt_id);
       if (updErr) throw updErr;
       setSaved(true);
     } catch (err) {
@@ -252,86 +187,70 @@ export default function TakeIcTest() {
     }
   }
 
-
-  async function handleUnlockWithCode(e) {
+  async function handleRetake(e) {
     e.preventDefault();
     setRetakeError("");
-    if (!access?.retake_code || retakeCodeInput.trim().toUpperCase() !== access.retake_code.toUpperCase()) {
-      setRetakeError("Incorrect code");
+    const { error: err } = await api("retake", { employee_id: employeeId, code: retakeCode });
+    if (err) {
+      setRetakeError(err.message || "Incorrect code");
       return;
     }
-    const { error: updErr } = await supabase
-      .from("ic_test_access")
-      .update({ max_attempts: (access.max_attempts ?? 1) + 1, retake_code: null })
-      .eq("id", access.id);
-    if (updErr) {
-      setRetakeError(updErr.message);
-      return;
-    }
-    setAccess({ ...access, max_attempts: (access.max_attempts ?? 1) + 1, retake_code: null });
-    setRetakeCodeInput("");
+    setRetakeCode("");
+    load();
   }
-
-  const mm = String(Math.floor(secondsLeft / 60)).padStart(2, "0");
-  const ss = String(secondsLeft % 60).padStart(2, "0");
 
   const header = (
     <div className="relative flex flex-col items-center gap-1 border-b border-slate-200 pb-4 text-center">
       <img src={rabiaLogo} alt="Rabia Hospital" className="h-16 w-auto object-contain" />
-      {testSet && <p className="mt-1 text-sm font-bold text-slate-800">{testSet.title}</p>}
-      {testSet?.policy_no && <p className="text-xs text-slate-400">{testSet.policy_no}</p>}
+      {info?.set && <p className="mt-1 text-sm font-bold text-slate-800">{info.set.title}</p>}
+      {info?.set?.policy_no && <p className="text-xs text-slate-400">{info.set.policy_no}</p>}
     </div>
   );
 
-  if (loading) {
-    return <div className="flex min-h-screen items-center justify-center bg-slate-50 text-sm text-slate-400">{t("Loading...")}</div>;
-  }
-  if (notFound || !employee) {
-    return <div className="flex min-h-screen items-center justify-center bg-slate-50 text-sm text-slate-400">{t("Employee not found.")}</div>;
-  }
-  if (!testSet || questions.length === 0) {
+  if (loading) return <div className="flex min-h-screen items-center justify-center bg-slate-50 text-sm text-slate-400">Loading...</div>;
+  if (notFound || !info) return <div className="flex min-h-screen items-center justify-center bg-slate-50 text-sm text-slate-400">Employee not found.</div>;
+  if (!info.set || !info.set.questions) {
     return (
       <div className="min-h-screen bg-slate-50 px-4 py-8">
         <div className="mx-auto max-w-lg rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
           {header}
-          <p className="mt-4 text-center text-sm text-slate-500">{t("No test is configured yet for your department.")}</p>
+          <p className="mt-4 text-center text-sm text-slate-500">No test is configured yet for your department.</p>
         </div>
       </div>
     );
   }
 
+  const q = test?.questions?.[index];
+  const total = test?.questions?.length || info.set.questions;
+  const watermark = `${info.employee.name} · ${employeeId.slice(0, 8)}`;
+
   return (
-    <div className="min-h-screen bg-slate-50 px-4 py-8">
+    <div className="min-h-screen select-none bg-slate-50 px-4 py-8" style={{ WebkitUserSelect: "none", WebkitTouchCallout: "none" }}>
       <div className="mx-auto max-w-lg rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
         {header}
         <div className="mt-3 text-center text-sm text-slate-600">
-          {employee.name} · {employee.department}
+          {info.employee.name} · {info.employee.department}
         </div>
 
         {locked && phase === "intro" && (
           <div className="mt-5 flex flex-col gap-4">
             <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-center">
-              <p className="text-sm font-semibold text-slate-700">{t("You have already completed this test.")}</p>
-              {lastAttempt && (
+              <p className="text-sm font-semibold text-slate-700">
+                {info.last?.unfinished ? "Your test was started but not finished." : "You have already completed this test."}
+              </p>
+              {info.last && !info.last.unfinished && (
                 <p className="mt-1 text-sm text-slate-600">
-                  {t("Your score")}: {lastAttempt.score}/{lastAttempt.total} —{" "}
-                  <span className={lastAttempt.passed ? "font-semibold text-emerald-700" : "font-semibold text-red-700"}>
-                    {lastAttempt.passed ? t("Pass") : t("Fail")}
-                  </span>
+                  Your score: {info.last.score}/{info.last.total} —{" "}
+                  <span className={info.last.passed ? "font-semibold text-emerald-700" : "font-semibold text-red-700"}>{info.last.passed ? "Pass" : "Fail"}</span>
                 </p>
               )}
-              <p className="mt-2 text-xs text-slate-400">{t("Ask the Infection Control department for a retake code if you need to test again.")}</p>
+              <p className="mt-2 text-xs text-slate-400">Ask the Infection Control department for a retake code if you need to test again.</p>
             </div>
-            <form onSubmit={handleUnlockWithCode} className="flex flex-col gap-2">
-              <input
-                className="input text-center uppercase tracking-widest"
-                placeholder={t("Retake code")}
-                value={retakeCodeInput}
-                onChange={(e) => setRetakeCodeInput(e.target.value)}
-              />
+            <form onSubmit={handleRetake} className="flex flex-col gap-2">
+              <input className="input text-center uppercase tracking-widest" placeholder="Retake code" value={retakeCode} onChange={(e) => setRetakeCode(e.target.value)} />
               {retakeError && <p className="text-center text-xs text-red-600">{retakeError}</p>}
               <button type="submit" className="rounded-lg bg-teal-600 px-4 py-2 text-sm font-medium text-white hover:bg-teal-700">
-                {t("Unlock retake")}
+                Unlock retake
               </button>
             </form>
           </div>
@@ -340,57 +259,71 @@ export default function TakeIcTest() {
         {!locked && phase === "intro" && (
           <div className="mt-5 flex flex-col items-center gap-3">
             <p className="text-center text-sm text-slate-600">
-              {t("This test has")} {questions.length} {t("questions")}. {t("You will have 10 minutes to finish.")}
+              This test has {info.set.questions} questions, shown one at a time. You have {info.seconds_per_question} seconds for each question and cannot go back.
             </p>
-            <p className="text-center text-xs text-red-600">Stay on this page until you submit. Leaving the page twice ends the test.</p>
-            <button onClick={startTest} className="rounded-lg bg-teal-600 px-6 py-2.5 text-sm font-semibold text-white hover:bg-teal-700">
-              {t("Start Test")}
+            <ul className="list-disc ps-5 text-start text-xs text-red-600">
+              <li>Once you press Start, your attempt is used — closing or reloading the page does not give a new one.</li>
+              <li>Stay on this page. Switching apps, split screen, pop-up windows or going back count as leaving. Leaving twice ends the test.</li>
+            </ul>
+            {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-center text-sm text-red-700">{error}</p>}
+            <button onClick={startTest} disabled={starting} className="rounded-lg bg-teal-600 px-6 py-2.5 text-sm font-semibold text-white hover:bg-teal-700 disabled:opacity-50">
+              {starting ? "Starting..." : "Start Test"}
             </button>
           </div>
         )}
 
-        {phase === "running" && (
-          <div className="mt-5 flex flex-col gap-5">
-            <div className="sticky top-0 z-10 flex items-center justify-center gap-1.5 rounded-lg bg-amber-50 py-2 text-sm font-bold text-amber-700">
-              <Clock className="h-4 w-4" />
-              {mm}:{ss}
+        {phase === "running" && q && (
+          <div className="relative mt-5 flex flex-col gap-4">
+            <div className="flex items-center justify-between rounded-lg bg-amber-50 px-3 py-2 text-sm font-bold text-amber-700">
+              <span>
+                Question {index + 1} / {total}
+              </span>
+              <span className={`flex items-center gap-1 ${secondsLeft <= 10 ? "text-red-600" : ""}`}>
+                <Clock className="h-4 w-4" />
+                {secondsLeft}s
+              </span>
             </div>
             {leftCount > 0 && (
               <div className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
                 <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-                <span>You left the test page. Do not leave again — next time the test will end and be submitted automatically.</span>
+                <span>You left the test page. Do not leave again — next time the test ends and is submitted automatically.</span>
               </div>
             )}
-            {shown.map(({ qi, opts }, di) => {
-              const q = questions[qi];
-              return (
-                <div key={q.id} className="rounded-xl border border-slate-200 p-3">
-                  <p className="mb-2 text-sm font-medium text-slate-800">
-                    {di + 1}. {q.question_text}
-                  </p>
-                  <div className="flex flex-col gap-1.5">
-                    {opts.map((oi) => (
-                      <label
-                        key={oi}
-                        className={`flex cursor-pointer items-start gap-2 rounded-lg border px-3 py-2 text-sm ${
-                          answers[qi] === oi ? "border-teal-500 bg-teal-50 text-teal-800" : "border-slate-200 text-slate-600 hover:bg-slate-50"
-                        }`}
-                      >
-                        <input type="radio" className="mt-0.5" name={`q-${qi}`} checked={answers[qi] === oi} onChange={() => selectAnswer(qi, oi)} />
-                        {q.options[oi]}
-                      </label>
-                    ))}
-                  </div>
-                </div>
-              );
-            })}
-            <button onClick={finishTest} className="self-center rounded-lg bg-teal-600 px-6 py-2.5 text-sm font-semibold text-white hover:bg-teal-700">
-              {t("Submit")}
+            <div className="relative overflow-hidden rounded-xl border border-slate-200 p-4">
+              {/* Faint name watermark: a photo of the question shows whose test it was. */}
+              <div aria-hidden className="pointer-events-none absolute inset-0 flex flex-wrap content-around justify-around gap-6 opacity-[0.07]">
+                {Array.from({ length: 6 }).map((_, i) => (
+                  <span key={i} className="-rotate-12 whitespace-nowrap text-sm font-bold text-slate-900">
+                    {watermark}
+                  </span>
+                ))}
+              </div>
+              <p className="relative mb-3 text-sm font-medium text-slate-800">{q.text}</p>
+              <div className="relative flex flex-col gap-1.5">
+                {q.options.map((o) => (
+                  <button
+                    type="button"
+                    key={o.i}
+                    onClick={() => {
+                      answersRef.current[q.id] = o.i;
+                      setTick((n) => n + 1);
+                    }}
+                    className={`rounded-lg border px-3 py-2 text-start text-sm ${
+                      answersRef.current[q.id] === o.i ? "border-teal-500 bg-teal-50 text-teal-800" : "border-slate-200 text-slate-600 hover:bg-slate-50"
+                    }`}
+                  >
+                    {o.text}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <button onClick={next} className="self-center rounded-lg bg-teal-600 px-6 py-2.5 text-sm font-semibold text-white hover:bg-teal-700">
+              {index + 1 >= total ? "Submit" : "Next"}
             </button>
           </div>
         )}
 
-        {phase === "result" && result && (
+        {phase === "result" && (
           <div className="mt-5 flex flex-col gap-4">
             {endedForLeaving && (
               <div className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
@@ -398,37 +331,33 @@ export default function TakeIcTest() {
                 <span>The test ended because you left the test page.</span>
               </div>
             )}
-            <div className={`rounded-xl p-4 text-center ${result.passed ? "bg-emerald-50" : "bg-red-50"}`}>
-              <p className={`text-2xl font-bold ${result.passed ? "text-emerald-700" : "text-red-700"}`}>
-                {result.score}/{result.total}
-              </p>
-              <p className={`text-sm font-semibold ${result.passed ? "text-emerald-700" : "text-red-700"}`}>{result.passed ? t("Pass") : t("Fail")}</p>
-            </div>
-
+            {!result && !error && <p className="text-center text-sm text-slate-500">Sending your answers...</p>}
+            {result && (
+              <div className={`rounded-xl p-4 text-center ${result.passed ? "bg-emerald-50" : "bg-red-50"}`}>
+                <p className={`text-2xl font-bold ${result.passed ? "text-emerald-700" : "text-red-700"}`}>
+                  {result.score}/{result.total}
+                </p>
+                <p className={`text-sm font-semibold ${result.passed ? "text-emerald-700" : "text-red-700"}`}>{result.passed ? "Pass" : "Fail"}</p>
+              </div>
+            )}
             <p className="text-center text-xs text-slate-500">Infection Control will review your answers with you.</p>
-
-            {!saved ? (
+            {result && !saved && (
               <div className="mt-2 flex flex-col gap-2 border-t border-slate-200 pt-3">
                 <div className="flex items-center justify-between">
-                  <p className="text-xs font-bold text-slate-600">{t("Employee signature")}</p>
+                  <p className="text-xs font-bold text-slate-600">Employee signature</p>
                   <button type="button" onClick={() => signatureRef.current?.clear()} className="text-xs text-slate-400 hover:text-red-500">
-                    {t("Clear")}
+                    Clear
                   </button>
                 </div>
-                <p className="text-xs text-slate-500">{t("I completed this test myself and will comply with the hospital infection prevention policies.")}</p>
+                <p className="text-xs text-slate-500">I completed this test myself and will comply with the hospital infection prevention policies.</p>
                 <SignaturePad ref={signatureRef} />
-                {error && <p className="text-center text-xs text-red-600">{error}</p>}
-                <button
-                  onClick={handleSaveAttempt}
-                  disabled={saving}
-                  className="rounded-lg bg-teal-600 px-4 py-2 text-sm font-medium text-white hover:bg-teal-700 disabled:opacity-60"
-                >
-                  {saving ? t("Saving...") : t("Confirm & Save")}
+                <button onClick={handleSaveSignature} disabled={saving} className="rounded-lg bg-teal-600 px-4 py-2 text-sm font-medium text-white hover:bg-teal-700 disabled:opacity-60">
+                  {saving ? "Saving..." : "Confirm & Save"}
                 </button>
               </div>
-            ) : (
-              <p className="text-center text-sm font-medium text-emerald-700">{t("Saved. Thank you.")}</p>
             )}
+            {error && <p className="text-center text-xs text-red-600">{error}</p>}
+            {saved && <p className="text-center text-sm font-medium text-emerald-700">Saved. Thank you.</p>}
           </div>
         )}
       </div>
