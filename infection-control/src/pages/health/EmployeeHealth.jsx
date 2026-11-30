@@ -101,7 +101,10 @@ export default function EmployeeHealth() {
   // "Doctor Login" button is sent here as /employee-health?tab=doctor-review
   // so they land straight on their review queues instead of the default tab.
   const [tab, setTab] = useState(() => (TABS.some((td) => td.key === searchParams.get("tab")) ? searchParams.get("tab") : "compliance"));
-  const [clinicGroup, setClinicGroup] = useState("regular"); // regular | kitchen
+  // Kitchen-only accounts (Settings -> Employee Health: kitchen staff only)
+  // see just the kitchen group; the server returns no one else anyway.
+  const kitchenOnly = !isAdmin && session?.employeeHealthScope === "kitchen";
+  const [clinicGroup, setClinicGroup] = useState(kitchenOnly ? "kitchen" : "regular"); // regular | kitchen
   const [clinicDeptFilter, setClinicDeptFilter] = useState("");
   const [clinicSearch, setClinicSearch] = useState("");
   const [clinicPpdFilter, setClinicPpdFilter] = useState("");
@@ -1619,15 +1622,17 @@ export default function EmployeeHealth() {
         <div className="flex flex-col gap-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="tab-bar flex rounded-lg border border-slate-200 p-0.5 text-xs w-fit">
-              <button
-                onClick={() => {
-                  setClinicGroup("regular");
-                  setClinicDeptFilter("");
-                }}
-                className={`rounded-md px-3 py-1 font-medium ${clinicGroup === "regular" ? "bg-teal-600 text-white" : "text-slate-500"}`}
-              >
-                {t("Regular Staff")} ({regularEmployees.length})
-              </button>
+              {!kitchenOnly && (
+                <button
+                  onClick={() => {
+                    setClinicGroup("regular");
+                    setClinicDeptFilter("");
+                  }}
+                  className={`rounded-md px-3 py-1 font-medium ${clinicGroup === "regular" ? "bg-teal-600 text-white" : "text-slate-500"}`}
+                >
+                  {t("Regular Staff")} ({regularEmployees.length})
+                </button>
+              )}
               <button
                 onClick={() => {
                   setClinicGroup("kitchen");

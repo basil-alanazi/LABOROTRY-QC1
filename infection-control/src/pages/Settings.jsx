@@ -505,6 +505,7 @@ export default function Settings() {
         can_manage_stock: user.role === "staff" && !!user.can_manage_stock,
         can_admin_stock: user.role === "staff" && !!user.can_admin_stock,
         can_view_employee_health: user.role === "staff" && !!user.can_view_employee_health,
+        employee_health_scope: user.role === "staff" && user.can_view_employee_health ? user.employee_health_scope || null : null,
         can_view_hai_surveillance: user.role === "staff" && !!user.can_view_hai_surveillance,
         can_view_nursing_rounds: user.role === "staff" && !!user.can_view_nursing_rounds,
         can_view_quality_rounds: user.role === "staff" && !!user.can_view_quality_rounds,
@@ -1159,6 +1160,16 @@ export default function Settings() {
                       onChange={(e) => updateUserField(u.id, { can_view_employee_health: e.target.checked })}
                     />
                     {t("Employee Health access only — e.g. a doctor's account; sees the Employee Health page instead of Stock Requests")}
+                    {u.can_view_employee_health && (
+                      <select
+                        className="input-cell ms-2 w-44"
+                        value={u.employee_health_scope || ""}
+                        onChange={(e) => updateUserField(u.id, { employee_health_scope: e.target.value || null })}
+                      >
+                        <option value="">{t("All employees")}</option>
+                        <option value="kitchen">{t("Kitchen staff only")}</option>
+                      </select>
+                    )}
                   </label>
                 )}
                 {u.role === "staff" && (

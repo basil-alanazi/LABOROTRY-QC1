@@ -763,6 +763,7 @@ CREATE TABLE IF NOT EXISTS "users" (
   "can_submit_nursing_rounds" INTEGER DEFAULT 0,
   "can_submit_quality_rounds" INTEGER DEFAULT 0,
   "can_submit_ic_rounds" INTEGER DEFAULT 0,
+  "employee_health_scope" TEXT,
   UNIQUE ("username")
 );
 
