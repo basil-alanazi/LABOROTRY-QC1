@@ -29,6 +29,8 @@ function publicUser(row) {
   return rest;
 }
 
+const on = (v) => v === 1 || v === true || v === "1";
+
 // A token is only good while its account is still active, so disabling a
 // user (or removing them) locks them out at once instead of after 30 days.
 async function getSession(request, env) {
@@ -37,7 +39,12 @@ async function getSession(request, env) {
   if (!token) return null;
   const claims = await verifyToken(token, env.SESSION_SECRET);
   if (!claims) return null;
-  const row = await env.DB.prepare(`SELECT role, active, can_view_employee_health, employee_health_scope, password_hash FROM users WHERE id = ?`)
+  const row = await env.DB.prepare(
+    `SELECT role, active, can_view_employee_health, employee_health_scope, password_hash,
+            can_view_hai_surveillance, can_view_ic_rounds, can_submit_ic_rounds,
+            can_view_nursing_rounds, can_submit_nursing_rounds, can_view_quality_rounds, can_submit_quality_rounds
+       FROM users WHERE id = ?`
+  )
     .bind(claims.uid)
     .first();
   if (!row || !(row.active === 1 || row.active === true || row.active === "1")) return null;
@@ -48,6 +55,12 @@ async function getSession(request, env) {
     role: row.role,
     empHealth: row.can_view_employee_health === 1 || row.can_view_employee_health === true,
     empScope: row.employee_health_scope || null,
+    flags: {
+      hai: on(row.can_view_hai_surveillance),
+      icRounds: on(row.can_view_ic_rounds) || on(row.can_submit_ic_rounds),
+      nursingRounds: on(row.can_view_nursing_rounds) || on(row.can_submit_nursing_rounds),
+      qualityRounds: on(row.can_view_quality_rounds) || on(row.can_submit_quality_rounds),
+    },
   };
 }
 
