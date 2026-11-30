@@ -7,7 +7,7 @@ import SignaturePad from "../../components/SignaturePad";
 import rabiaLogo from "../../assets/rabia-logo.jpg";
 
 const SIGNATURES_BUCKET = "employee-health-attachments";
-const MAX_LEAVES = 2;
+const MAX_LEAVES = 1; // leaving the page once ends the test
 
 // Public — reached from the department test QR or the employee's badge.
 // The test runs on the server (cloudflare/worker/ictest.js): the phone only
@@ -29,7 +29,7 @@ export default function TakeIcTest() {
   const [result, setResult] = useState(null);
   const [error, setError] = useState("");
   const [starting, setStarting] = useState(false);
-  const [leftCount, setLeftCount] = useState(0);
+  const [, setLeftCount] = useState(0);
   const [endedForLeaving, setEndedForLeaving] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -56,6 +56,12 @@ export default function TakeIcTest() {
   const locked = info && info.attempts_used >= info.max_attempts;
 
   async function startTest() {
+    // Full screen where the phone allows it (Android); leaving it counts as leaving the test.
+    try {
+      await document.documentElement.requestFullscreen?.({ navigationUI: "hide" });
+    } catch {
+      /* not supported (e.g. iPhone) — the other checks still apply */
+    }
     setStarting(true);
     setError("");
     const { data, error: err } = await api("start", { employee_id: employeeId });
@@ -79,6 +85,7 @@ export default function TakeIcTest() {
   async function finishTest(forLeaving = false) {
     if (finishingRef.current || !test) return;
     finishingRef.current = true;
+    if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
     if (forLeaving) setEndedForLeaving(true);
     setPhase("result");
     for (let tries = 0; tries < 4; tries++) {
@@ -137,6 +144,9 @@ export default function TakeIcTest() {
       if (leftRef.current >= MAX_LEAVES) finishTest(true);
     }
     const onVis = () => document.visibilityState === "hidden" && left();
+    const onFs = () => !document.fullscreenElement && left();
+    const fsAtStart = !!document.fullscreenElement;
+    if (fsAtStart) document.addEventListener("fullscreenchange", onFs);
     const onBlur = () => left();
     const onUnload = (e) => {
       e.preventDefault();
@@ -156,6 +166,7 @@ export default function TakeIcTest() {
     document.addEventListener("contextmenu", block);
     return () => {
       document.removeEventListener("visibilitychange", onVis);
+      document.removeEventListener("fullscreenchange", onFs);
       window.removeEventListener("blur", onBlur);
       window.removeEventListener("beforeunload", onUnload);
       window.removeEventListener("popstate", onPop);
@@ -263,7 +274,8 @@ export default function TakeIcTest() {
             </p>
             <ul className="list-disc ps-5 text-start text-xs text-red-600">
               <li>Once you press Start, your attempt is used — closing or reloading the page does not give a new one.</li>
-              <li>Stay on this page. Switching apps, split screen, pop-up windows or going back count as leaving. Leaving twice ends the test.</li>
+              <li>Stay on this page. Leaving it even once — switching apps, split screen, pop-up windows, closing full screen, notifications or going back — ends the test and submits your answers.</li>
+              <li>Turn on Do Not Disturb before you start so calls and messages don&apos;t end your test.</li>
             </ul>
             {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-center text-sm text-red-700">{error}</p>}
             <button onClick={startTest} disabled={starting} className="rounded-lg bg-teal-600 px-6 py-2.5 text-sm font-semibold text-white hover:bg-teal-700 disabled:opacity-50">
@@ -283,12 +295,6 @@ export default function TakeIcTest() {
                 {secondsLeft}s
               </span>
             </div>
-            {leftCount > 0 && (
-              <div className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
-                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-                <span>You left the test page. Do not leave again — next time the test ends and is submitted automatically.</span>
-              </div>
-            )}
             <div className="relative overflow-hidden rounded-xl border border-slate-200 p-4">
               {/* Faint name watermark: a photo of the question shows whose test it was. */}
               <div aria-hidden className="pointer-events-none absolute inset-0 flex flex-wrap content-around justify-around gap-6 opacity-[0.07]">
