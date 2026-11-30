@@ -44,6 +44,7 @@ const INDEX = {
   hai_ssi_surveillance: [["date_of_procedure"]],
   hai_icu_surveillance: [["unit_admission_date"]],
   ic_rounds: [["date"]],
+  ic_round_checklists: [["date"], ["template"]],
   nursing_rounds: [["date"]],
   employees: [["name"]],
   vaccine_lots: [["item_id"], ["department"]],
