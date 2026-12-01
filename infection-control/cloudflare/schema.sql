@@ -527,6 +527,16 @@ CREATE TABLE IF NOT EXISTS "ic_round_checklists" (
 CREATE INDEX IF NOT EXISTS "ic_round_checklists_date_idx" ON "ic_round_checklists" ("date");
 CREATE INDEX IF NOT EXISTS "ic_round_checklists_template_idx" ON "ic_round_checklists" ("template");
 
+CREATE TABLE IF NOT EXISTS "ic_round_hidden" (
+  "id" TEXT PRIMARY KEY,
+  "template" TEXT,
+  "area" TEXT DEFAULT '',
+  "hidden" TEXT DEFAULT '[]',
+  "updated_by" TEXT,
+  "updated_at" TEXT,
+  UNIQUE ("template", "area")
+);
+
 CREATE TABLE IF NOT EXISTS "ic_test_access" (
   "id" TEXT PRIMARY KEY,
   "employee_id" TEXT,
