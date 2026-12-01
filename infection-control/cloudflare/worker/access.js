@@ -59,6 +59,7 @@ const EMPLOYEE_HEALTH = new Set([
   "employee_health_records",
   "employee_clinic_status",
   "employee_nsi_followups",
+  "employee_exposures",
   "employee_refusal_forms",
   "employee_acceptance_forms",
   "employee_vaccine_requests",
@@ -96,8 +97,9 @@ const STAFF_EVERYONE = new Set([
   "vaccine_lots",
   "health_item_types",
   "baladiya_licenses",
+  "disease_types",
 ]);
-const STAFF_READ_ONLY = new Set(["app_config", "health_item_types", "baladiya_licenses"]);
+const STAFF_READ_ONLY = new Set(["app_config", "health_item_types", "baladiya_licenses", "disease_types"]);
 const STAFF_BY_FLAG = [
   { flag: "hai", tables: ["hai_ssi_surveillance", "hai_icu_surveillance", "hai_ob_surveillance", "hai_vae_monitoring", "hai_monthly_indicators", "hai_care_bundle_forms"] },
   { flag: "icRounds", tables: ["ic_rounds", "ic_round_checklists", "ic_round_hidden"] },

@@ -34,6 +34,7 @@ const INDEX = {
   cbahi_standards_tracker: [["seq"]],
   ica_standards_tracker: [["seq"]],
   employee_nsi_followups: [["employee_id"]],
+  employee_exposures: [["employee_id"]],
   employee_health_records: [["employee_id"]],
   employee_vaccine_requests: [["employee_id"]],
   ipc_calendar_tasks: [["task_date"], ["created_by"]],

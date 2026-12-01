@@ -211,6 +211,31 @@ CREATE TABLE IF NOT EXISTS "employee_nsi_followups" (
 );
 CREATE INDEX IF NOT EXISTS "employee_nsi_followups_employee_id_idx" ON "employee_nsi_followups" ("employee_id");
 
+CREATE TABLE IF NOT EXISTS "employee_exposures" (
+  "id" TEXT PRIMARY KEY,
+  "employee_id" TEXT,
+  "exposure_date" TEXT,
+  "disease_type_id" TEXT,
+  "disease_name" TEXT DEFAULT '',
+  "case_status" TEXT DEFAULT 'suspected',
+  "source" TEXT DEFAULT '',
+  "exposure_type" TEXT DEFAULT '',
+  "prophylaxis" TEXT DEFAULT '[]',
+  "followups" TEXT DEFAULT '[]',
+  "next_followup" TEXT,
+  "outcome" TEXT DEFAULT 'open',
+  "notes" TEXT DEFAULT '',
+  "attachments" TEXT DEFAULT '[]',
+  "done_by" TEXT DEFAULT '',
+  "updated_by" TEXT,
+  "deleted" INTEGER DEFAULT 0,
+  "deleted_by" TEXT,
+  "deleted_at" TEXT,
+  "created_at" TEXT,
+  "updated_at" TEXT
+);
+CREATE INDEX IF NOT EXISTS "employee_exposures_employee_id_idx" ON "employee_exposures" ("employee_id");
+
 CREATE TABLE IF NOT EXISTS "employee_refusal_forms" (
   "id" TEXT PRIMARY KEY,
   "employee_id" TEXT,
