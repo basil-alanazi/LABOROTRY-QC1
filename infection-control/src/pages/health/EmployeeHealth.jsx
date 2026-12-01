@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import EmployeeExposures from "./EmployeeExposures.jsx";
 import { useSearchParams } from "react-router-dom";
 import { AlertTriangle, Camera, Check, CheckCircle2, FileSignature, FileSpreadsheet, FileText, Paperclip, Pencil, Plus, Printer, QrCode, Save, Trash2, Upload, UserPlus } from "lucide-react";
 import QRCode from "qrcode";
@@ -22,6 +23,7 @@ import { findLot, looksLikeLotCode, takeOneDose } from "../../lib/vaccineLots";
 const TABS = [
   { key: "compliance", label: "Overdue & Missing" },
   { key: "clinic", label: "Employee Clinic" },
+  { key: "exposures", label: "Disease Exposures" },
   { key: "doctor-review", label: "Doctor Review" },
   { key: "records", label: "All Records" },
   { key: "employees", label: "Employees" },
@@ -1573,6 +1575,8 @@ export default function EmployeeHealth() {
       {message && (
         <p className={`rounded-lg px-3 py-2 text-sm ${message.type === "error" ? "bg-red-50 text-red-700" : "bg-emerald-50 text-emerald-700"}`}>{message.text}</p>
       )}
+
+      {tab === "exposures" && <EmployeeExposures employees={employees} />}
 
       {tab === "compliance" && (
         <div className="flex flex-col gap-4">

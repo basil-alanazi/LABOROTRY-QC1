@@ -1,0 +1,550 @@
+import { useEffect, useMemo, useState } from "react";
+import { AlertTriangle, ChevronDown, ChevronRight, FileSpreadsheet, Pencil, Plus, Trash2, X } from "lucide-react";
+import { supabase } from "../../lib/supabaseClient";
+import { useAuth } from "../../lib/auth.jsx";
+import { useLanguage } from "../../lib/i18n.jsx";
+import { fmtDate } from "../../lib/dates";
+import { downloadExcel } from "../../lib/exportExcel";
+
+// Employees exposed to a communicable disease: the disease, whether the
+// source case is confirmed or suspected, the medicine given (prophylaxis),
+// and the follow-up visits until the employee is cleared.
+const todayStr = () => new Date().toISOString().slice(0, 10);
+const addDays = (d, n) => {
+  const x = new Date(d + "T00:00:00");
+  x.setDate(x.getDate() + n);
+  return x.toISOString().slice(0, 10);
+};
+
+const CASE_STATUS = [
+  { key: "suspected", label: "Suspected", cls: "bg-amber-50 text-amber-700" },
+  { key: "confirmed", label: "Confirmed", cls: "bg-red-50 text-red-700" },
+  { key: "ruled_out", label: "Ruled out", cls: "bg-slate-100 text-slate-500" },
+];
+const OUTCOMES = [
+  { key: "open", label: "Under follow-up", cls: "bg-amber-50 text-amber-700" },
+  { key: "cleared", label: "Cleared — no infection", cls: "bg-emerald-50 text-emerald-700" },
+  { key: "infected", label: "Became infected", cls: "bg-red-50 text-red-700" },
+];
+const EXPOSURE_TYPES = ["Close contact (no PPE)", "Respiratory / droplet", "Airborne (same room)", "Blood / body fluid", "Needle-stick / sharp", "Other"];
+
+const emptyForm = () => ({
+  employee_id: "",
+  exposure_date: todayStr(),
+  disease_type_id: "",
+  disease_name: "",
+  case_status: "suspected",
+  source: "",
+  exposure_type: "",
+  prophylaxis: [],
+  followups: [],
+  next_followup: "",
+  outcome: "open",
+  notes: "",
+});
+
+const badge = (list, key) => list.find((x) => x.key === key) || list[0];
+
+export default function EmployeeExposures({ employees }) {
+  const { session } = useAuth();
+  const { t } = useLanguage();
+  const [rows, setRows] = useState([]);
+  const [diseases, setDiseases] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [form, setForm] = useState(null); // null = closed
+  const [editingId, setEditingId] = useState(null);
+  const [open, setOpen] = useState(null);
+  const [filter, setFilter] = useState("open");
+  const [search, setSearch] = useState("");
+  const [empSearch, setEmpSearch] = useState("");
+  const [message, setMessage] = useState(null);
+
+  const empById = useMemo(() => Object.fromEntries(employees.map((e) => [e.id, e])), [employees]);
+
+  async function load() {
+    setLoading(true);
+    const [{ data }, { data: dt }] = await Promise.all([
+      supabase.from("employee_exposures").select("*").eq("deleted", false).order("exposure_date", { ascending: false }),
+      supabase.from("disease_types").select("*").eq("active", true).order("sort_order"),
+    ]);
+    setRows(data ?? []);
+    setDiseases(dt ?? []);
+    setLoading(false);
+  }
+  useEffect(() => {
+    load();
+  }, []);
+
+  function flash(m) {
+    setMessage(m);
+    setTimeout(() => setMessage(null), 3500);
+  }
+
+  const due = (r) => r.outcome === "open" && r.next_followup && r.next_followup <= todayStr();
+  const visible = useMemo(() => {
+    let list = rows;
+    if (filter === "open") list = list.filter((r) => r.outcome === "open");
+    else if (filter === "due") list = list.filter(due);
+    else if (filter === "closed") list = list.filter((r) => r.outcome !== "open");
+    const q = search.trim().toLowerCase();
+    if (q) {
+      list = list.filter((r) => {
+        const e = empById[r.employee_id];
+        return [e?.name, e?.employee_no, e?.department, r.disease_name, r.source].some((v) => String(v || "").toLowerCase().includes(q));
+      });
+    }
+    return list;
+  }, [rows, filter, search, empById]);
+  const dueCount = rows.filter(due).length;
+  const openCount = rows.filter((r) => r.outcome === "open").length;
+
+  function startNew() {
+    setEditingId(null);
+    setForm(emptyForm());
+    setEmpSearch("");
+  }
+  function startEdit(r) {
+    setEditingId(r.id);
+    setForm({ ...emptyForm(), ...r, prophylaxis: r.prophylaxis ?? [], followups: r.followups ?? [] });
+    setEmpSearch("");
+  }
+
+  async function save(e) {
+    e.preventDefault();
+    if (!form.employee_id) return flash({ type: "error", text: t("Choose the employee") });
+    if (!form.disease_name.trim()) return flash({ type: "error", text: t("Write or choose the disease") });
+    const payload = {
+      employee_id: form.employee_id,
+      exposure_date: form.exposure_date || null,
+      disease_type_id: form.disease_type_id || null,
+      disease_name: form.disease_name.trim(),
+      case_status: form.case_status,
+      source: form.source.trim(),
+      exposure_type: form.exposure_type,
+      prophylaxis: form.prophylaxis.filter((p) => p.drug?.trim()),
+      followups: form.followups.filter((f) => f.date),
+      next_followup: form.outcome === "open" ? form.next_followup || null : null,
+      outcome: form.outcome,
+      notes: form.notes.trim(),
+      updated_by: session?.username,
+      updated_at: new Date().toISOString(),
+    };
+    const { error } = editingId
+      ? await supabase.from("employee_exposures").update(payload).eq("id", editingId)
+      : await supabase.from("employee_exposures").insert({ ...payload, done_by: session?.username || "" });
+    if (error) return flash({ type: "error", text: t("Could not save: ") + error.message });
+    flash({ type: "success", text: t("Saved") });
+    setForm(null);
+    setEditingId(null);
+    load();
+  }
+
+  async function remove(r) {
+    if (!confirm(t("Delete this exposure record?"))) return;
+    await supabase.from("employee_exposures").update({ deleted: true, deleted_by: session?.username, deleted_at: new Date().toISOString() }).eq("id", r.id);
+    load();
+  }
+
+  function exportExcel() {
+    downloadExcel(`employee-exposures-${todayStr()}`, [
+      {
+        name: "Exposures",
+        headers: ["Employee", "Emp No", "Department", "Exposure date", "Disease", "Case status", "Source", "Exposure type", "Medication", "Follow-ups", "Next follow-up", "Outcome", "Notes"],
+        rows: visible.map((r) => {
+          const e = empById[r.employee_id];
+          return [
+            e?.name || "",
+            e?.employee_no || "",
+            e?.department || "",
+            r.exposure_date || "",
+            r.disease_name,
+            badge(CASE_STATUS, r.case_status).label,
+            r.source,
+            r.exposure_type,
+            (r.prophylaxis ?? []).map((p) => [p.drug, p.dose, p.start && `from ${p.start}`, p.end && `to ${p.end}`].filter(Boolean).join(" ")).join("; "),
+            (r.followups ?? []).map((f) => `${f.date}: ${f.result || ""}${f.note ? " — " + f.note : ""}`).join("; "),
+            r.next_followup || "",
+            badge(OUTCOMES, r.outcome).label,
+            r.notes,
+          ];
+        }),
+      },
+    ]);
+  }
+
+  const empMatches = useMemo(() => {
+    const q = empSearch.trim().toLowerCase();
+    if (!q) return [];
+    return employees.filter((e) => e.active !== false && [e.name, e.employee_no, e.department].some((v) => String(v || "").toLowerCase().includes(q))).slice(0, 8);
+  }, [empSearch, employees]);
+
+  const setF = (patch) => setForm((f) => ({ ...f, ...patch }));
+  const setRow = (key, idx, patch) => setForm((f) => ({ ...f, [key]: f[key].map((x, i) => (i === idx ? { ...x, ...patch } : x)) }));
+  const delRow = (key, idx) => setForm((f) => ({ ...f, [key]: f[key].filter((_, i) => i !== idx) }));
+
+  return (
+    <div className="flex flex-col gap-4">
+      {dueCount > 0 && (
+        <div className="flex items-center gap-2 rounded-2xl border border-red-200 bg-red-50 p-3 text-sm font-semibold text-red-700">
+          <AlertTriangle className="h-4 w-4" />
+          {dueCount} {t("exposed employees have a follow-up due today or overdue")}
+        </div>
+      )}
+
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="tab-bar flex rounded-lg border border-slate-200 p-0.5 text-xs">
+          {[
+            { key: "open", label: `${t("Under follow-up")} (${openCount})` },
+            { key: "due", label: `${t("Follow-up due")} (${dueCount})` },
+            { key: "closed", label: t("Closed") },
+            { key: "", label: t("All") },
+          ].map((o) => (
+            <button key={o.key} onClick={() => setFilter(o.key)} className={`rounded-md px-3 py-1 font-medium ${filter === o.key ? "bg-teal-600 text-white" : "text-slate-500"}`}>
+              {o.label}
+            </button>
+          ))}
+        </div>
+        <input className="input w-56" placeholder={t("Search name, number, disease…")} value={search} onChange={(e) => setSearch(e.target.value)} />
+        <button onClick={exportExcel} disabled={!visible.length} className="flex items-center gap-1 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50 disabled:opacity-40">
+          <FileSpreadsheet className="h-3.5 w-3.5" />
+          {t("Export Excel")}
+        </button>
+        <button onClick={startNew} className="ms-auto flex items-center gap-1 rounded-lg bg-teal-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-teal-700">
+          <Plus className="h-4 w-4" />
+          {t("New exposure")}
+        </button>
+      </div>
+
+      {message && <p className={`rounded-lg px-3 py-2 text-sm ${message.type === "error" ? "bg-red-50 text-red-700" : "bg-emerald-50 text-emerald-700"}`}>{message.text}</p>}
+
+      {form && (
+        <form onSubmit={save} className="flex flex-col gap-4 rounded-2xl border border-teal-200 bg-white p-4 shadow-sm sm:p-5">
+          <div className="flex items-center">
+            <h3 className="text-sm font-semibold text-slate-700">{editingId ? t("Edit exposure") : t("New exposure")}</h3>
+            <button type="button" onClick={() => setForm(null)} className="ms-auto rounded-lg p-1 text-slate-400 hover:bg-slate-100">
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+
+          {/* employee */}
+          <div className="flex flex-col gap-1 text-sm">
+            <span className="font-medium text-slate-600">{t("Employee")}</span>
+            {form.employee_id ? (
+              <div className="flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
+                <span className="font-medium text-slate-800">{empById[form.employee_id]?.name}</span>
+                <span className="text-xs text-slate-500">
+                  #{empById[form.employee_id]?.employee_no} · {empById[form.employee_id]?.department}
+                </span>
+                {!editingId && (
+                  <button type="button" onClick={() => setF({ employee_id: "" })} className="ms-auto text-xs text-red-600 hover:underline">
+                    {t("Change")}
+                  </button>
+                )}
+              </div>
+            ) : (
+              <div className="relative">
+                <input className="input w-full" autoFocus placeholder={t("Type name or employee number")} value={empSearch} onChange={(e) => setEmpSearch(e.target.value)} />
+                {empMatches.length > 0 && (
+                  <div className="absolute z-20 mt-1 w-full overflow-hidden rounded-lg border border-slate-200 bg-white shadow-lg">
+                    {empMatches.map((e) => (
+                      <button
+                        type="button"
+                        key={e.id}
+                        onClick={() => {
+                          setF({ employee_id: e.id });
+                          setEmpSearch("");
+                        }}
+                        className="flex w-full items-center gap-2 px-3 py-2 text-start text-sm hover:bg-slate-50"
+                      >
+                        <span className="font-medium">{e.name}</span>
+                        <span className="text-xs text-slate-500">
+                          #{e.employee_no} · {e.department}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
+            <Field label={t("Exposure date")}>
+              <input type="date" className="input" value={form.exposure_date || ""} onChange={(e) => setF({ exposure_date: e.target.value })} />
+            </Field>
+            <Field label={t("Disease")}>
+              <select
+                className="input"
+                value={form.disease_type_id || (form.disease_name ? "__other" : "")}
+                onChange={(e) => {
+                  const d = diseases.find((x) => x.id === e.target.value);
+                  setF(d ? { disease_type_id: d.id, disease_name: d.name } : { disease_type_id: "", disease_name: e.target.value === "__other" ? form.disease_name : "" });
+                }}
+              >
+                <option value="">{t("Select")}</option>
+                {diseases.map((d) => (
+                  <option key={d.id} value={d.id}>
+                    {d.name}
+                  </option>
+                ))}
+                <option value="__other">{t("Other…")}</option>
+              </select>
+              {!form.disease_type_id && (
+                <input className="input mt-1" placeholder={t("Disease name")} value={form.disease_name} onChange={(e) => setF({ disease_name: e.target.value })} />
+              )}
+            </Field>
+            <Field as="div" label={t("Case status")}>
+              <div className="flex gap-1">
+                {CASE_STATUS.map((c) => (
+                  <button
+                    type="button"
+                    key={c.key}
+                    onClick={() => setF({ case_status: c.key })}
+                    className={`flex-1 rounded-lg border px-2 py-2 text-xs font-semibold ${form.case_status === c.key ? "border-transparent " + c.cls + " ring-2 ring-teal-500" : "border-slate-200 text-slate-500"}`}
+                  >
+                    {t(c.label)}
+                  </button>
+                ))}
+              </div>
+            </Field>
+            <Field label={t("Type of exposure")}>
+              <select className="input" value={form.exposure_type} onChange={(e) => setF({ exposure_type: e.target.value })}>
+                <option value="">{t("Select")}</option>
+                {EXPOSURE_TYPES.map((x) => (
+                  <option key={x} value={x}>
+                    {t(x)}
+                  </option>
+                ))}
+              </select>
+            </Field>
+          </div>
+          <Field label={t("Source (patient / case / place)")}>
+            <input className="input" value={form.source} onChange={(e) => setF({ source: e.target.value })} placeholder={t("e.g. patient in ICU bed 3, file no …")} />
+          </Field>
+
+          {/* medicine */}
+          <div className="flex flex-col gap-2 rounded-xl border border-slate-200 p-3">
+            <div className="flex items-center">
+              <span className="text-sm font-semibold text-slate-700">{t("Medication / prophylaxis given")}</span>
+              <button
+                type="button"
+                onClick={() => setF({ prophylaxis: [...form.prophylaxis, { drug: "", dose: "", start: todayStr(), end: "", given_by: session?.username || "" }] })}
+                className="ms-auto flex items-center gap-1 text-xs font-medium text-teal-700 hover:underline"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                {t("Add medicine")}
+              </button>
+            </div>
+            {form.prophylaxis.length === 0 && <p className="text-xs text-slate-400">{t("No medicine recorded")}</p>}
+            {form.prophylaxis.map((p, i) => (
+              <div key={i} className="grid grid-cols-2 gap-2 sm:grid-cols-[2fr_1.5fr_1fr_1fr_auto]">
+                <input className="input" placeholder={t("Medicine")} value={p.drug} onChange={(e) => setRow("prophylaxis", i, { drug: e.target.value })} />
+                <input className="input" placeholder={t("Dose / how often")} value={p.dose} onChange={(e) => setRow("prophylaxis", i, { dose: e.target.value })} />
+                <input type="date" className="input" title={t("From")} value={p.start || ""} onChange={(e) => setRow("prophylaxis", i, { start: e.target.value })} />
+                <input type="date" className="input" title={t("To")} value={p.end || ""} onChange={(e) => setRow("prophylaxis", i, { end: e.target.value })} />
+                <button type="button" onClick={() => delRow("prophylaxis", i)} className="rounded-lg p-2 text-slate-400 hover:bg-red-50 hover:text-red-600">
+                  <Trash2 className="h-4 w-4" />
+                </button>
+              </div>
+            ))}
+          </div>
+
+          {/* follow-up visits */}
+          <div className="flex flex-col gap-2 rounded-xl border border-slate-200 p-3">
+            <div className="flex items-center">
+              <span className="text-sm font-semibold text-slate-700">{t("Follow-up visits")}</span>
+              <button
+                type="button"
+                onClick={() => setF({ followups: [...form.followups, { date: todayStr(), result: "No symptoms", note: "", by: session?.username || "" }] })}
+                className="ms-auto flex items-center gap-1 text-xs font-medium text-teal-700 hover:underline"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                {t("Add visit")}
+              </button>
+            </div>
+            {form.followups.length === 0 && <p className="text-xs text-slate-400">{t("No visits yet")}</p>}
+            {form.followups.map((f, i) => (
+              <div key={i} className="grid grid-cols-2 gap-2 sm:grid-cols-[1fr_1.5fr_3fr_auto]">
+                <input type="date" className="input" value={f.date || ""} onChange={(e) => setRow("followups", i, { date: e.target.value })} />
+                <select className="input" value={f.result} onChange={(e) => setRow("followups", i, { result: e.target.value })}>
+                  {["No symptoms", "Symptoms — under watch", "Test done — negative", "Test done — positive", "Referred to doctor"].map((x) => (
+                    <option key={x} value={x}>
+                      {t(x)}
+                    </option>
+                  ))}
+                </select>
+                <input className="input col-span-2 sm:col-span-1" placeholder={t("Notes (symptoms, test, temperature…)")} value={f.note} onChange={(e) => setRow("followups", i, { note: e.target.value })} />
+                <button type="button" onClick={() => delRow("followups", i)} className="rounded-lg p-2 text-slate-400 hover:bg-red-50 hover:text-red-600">
+                  <Trash2 className="h-4 w-4" />
+                </button>
+              </div>
+            ))}
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <Field label={t("Next follow-up date")}>
+              <input type="date" className="input disabled:bg-slate-50" disabled={form.outcome !== "open"} value={form.next_followup || ""} onChange={(e) => setF({ next_followup: e.target.value })} />
+              {form.outcome === "open" && (
+                <div className="mt-1 flex gap-1">
+                  {[3, 7, 14, 21].map((n) => (
+                    <button type="button" key={n} onClick={() => setF({ next_followup: addDays(todayStr(), n) })} className="rounded border border-slate-200 px-1.5 py-0.5 text-[11px] text-slate-500 hover:bg-slate-50">
+                      +{n} {t("days")}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </Field>
+            <Field label={t("Outcome")}>
+              <select className="input" value={form.outcome} onChange={(e) => setF({ outcome: e.target.value })}>
+                {OUTCOMES.map((o) => (
+                  <option key={o.key} value={o.key}>
+                    {t(o.label)}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <Field label={t("Notes")}>
+              <input className="input" value={form.notes} onChange={(e) => setF({ notes: e.target.value })} />
+            </Field>
+          </div>
+
+          <button type="submit" className="self-start rounded-lg bg-teal-600 px-6 py-2 text-sm font-semibold text-white hover:bg-teal-700">
+            {t("Save")}
+          </button>
+        </form>
+      )}
+
+      <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm">
+        <table className="w-full text-sm">
+          <thead className="bg-slate-50 text-xs text-slate-500">
+            <tr>
+              <th className="px-3 py-2"></th>
+              <th className="px-3 py-2 text-start font-medium">{t("Employee")}</th>
+              <th className="px-3 py-2 text-start font-medium">{t("Disease")}</th>
+              <th className="px-3 py-2 text-start font-medium">{t("Case status")}</th>
+              <th className="px-3 py-2 text-start font-medium">{t("Exposure date")}</th>
+              <th className="px-3 py-2 text-start font-medium">{t("Next follow-up")}</th>
+              <th className="px-3 py-2 text-start font-medium">{t("Outcome")}</th>
+              <th className="px-3 py-2"></th>
+            </tr>
+          </thead>
+          <tbody>
+            {visible.map((r) => {
+              const e = empById[r.employee_id];
+              const cs = badge(CASE_STATUS, r.case_status);
+              const oc = badge(OUTCOMES, r.outcome);
+              const isOpen = open === r.id;
+              return (
+                <Rows key={r.id}>
+                  <tr className="cursor-pointer border-t border-slate-100 hover:bg-slate-50" onClick={() => setOpen(isOpen ? null : r.id)}>
+                    <td className="px-3 py-2 text-slate-400">{isOpen ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4 rtl:rotate-180" />}</td>
+                    <td className="px-3 py-2">
+                      <p className="font-medium text-slate-800">{e?.name || "—"}</p>
+                      <p className="text-xs text-slate-400">
+                        #{e?.employee_no} · {e?.department}
+                      </p>
+                    </td>
+                    <td className="px-3 py-2">{r.disease_name}</td>
+                    <td className="px-3 py-2">
+                      <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${cs.cls}`}>{t(cs.label)}</span>
+                    </td>
+                    <td className="whitespace-nowrap px-3 py-2 text-xs">{r.exposure_date ? fmtDate(r.exposure_date) : "—"}</td>
+                    <td className={`whitespace-nowrap px-3 py-2 text-xs ${due(r) ? "font-bold text-red-600" : ""}`}>{r.next_followup ? fmtDate(r.next_followup) : "—"}</td>
+                    <td className="px-3 py-2">
+                      <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${oc.cls}`}>{t(oc.label)}</span>
+                    </td>
+                    <td className="whitespace-nowrap px-3 py-2 text-end" onClick={(ev) => ev.stopPropagation()}>
+                      <button onClick={() => startEdit(r)} title={t("Edit")} className="rounded-lg p-1.5 text-slate-400 hover:bg-amber-50 hover:text-amber-700">
+                        <Pencil className="h-4 w-4" />
+                      </button>
+                      <button onClick={() => remove(r)} title={t("Delete")} className="rounded-lg p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-600">
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </td>
+                  </tr>
+                  {isOpen && (
+                    <tr className="border-t border-slate-100 bg-slate-50/60">
+                      <td colSpan={8} className="px-4 py-3 text-xs text-slate-600">
+                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                          <div>
+                            <p className="mb-1 font-semibold text-slate-700">{t("Medication / prophylaxis given")}</p>
+                            {(r.prophylaxis ?? []).length === 0 ? (
+                              <p className="text-slate-400">{t("No medicine recorded")}</p>
+                            ) : (
+                              <ul className="list-disc ps-4">
+                                {r.prophylaxis.map((p, i) => (
+                                  <li key={i}>
+                                    <b>{p.drug}</b> {p.dose} {p.start && `· ${fmtDate(p.start)}`}
+                                    {p.end && ` → ${fmtDate(p.end)}`}
+                                  </li>
+                                ))}
+                              </ul>
+                            )}
+                          </div>
+                          <div>
+                            <p className="mb-1 font-semibold text-slate-700">{t("Follow-up visits")}</p>
+                            {(r.followups ?? []).length === 0 ? (
+                              <p className="text-slate-400">{t("No visits yet")}</p>
+                            ) : (
+                              <ul className="list-disc ps-4">
+                                {r.followups.map((f, i) => (
+                                  <li key={i}>
+                                    {fmtDate(f.date)} — {t(f.result)}
+                                    {f.note && ` · ${f.note}`}
+                                  </li>
+                                ))}
+                              </ul>
+                            )}
+                          </div>
+                        </div>
+                        {(r.source || r.exposure_type) && (
+                          <p className="mt-2">
+                            {r.exposure_type && (
+                              <>
+                                <b>{t("Type of exposure")}:</b> {t(r.exposure_type)}{" "}
+                              </>
+                            )}
+                            {r.source && (
+                              <>
+                                · <b>{t("Source")}:</b> {r.source}
+                              </>
+                            )}
+                          </p>
+                        )}
+                        {r.notes && (
+                          <p className="mt-1">
+                            <b>{t("Notes")}:</b> {r.notes}
+                          </p>
+                        )}
+                        <p className="mt-1 text-slate-400">
+                          {t("Recorded by")}: {r.done_by}
+                          {r.updated_by && r.updated_by !== r.done_by && ` · ${t("updated by")} ${r.updated_by}`}
+                        </p>
+                      </td>
+                    </tr>
+                  )}
+                </Rows>
+              );
+            })}
+          </tbody>
+        </table>
+        {!loading && visible.length === 0 && <p className="p-6 text-center text-sm text-slate-400">{t("No exposures recorded")}</p>}
+        {loading && <p className="p-6 text-center text-sm text-slate-400">{t("Loading...")}</p>}
+      </div>
+    </div>
+  );
+}
+
+function Rows({ children }) {
+  return <>{children}</>;
+}
+
+function Field({ label, children, as = "label" }) {
+  const Tag = as;
+  return (
+    <Tag className="flex flex-col gap-1 text-sm">
+      <span className="font-medium text-slate-600">{label}</span>
+      {children}
+    </Tag>
+  );
+}
