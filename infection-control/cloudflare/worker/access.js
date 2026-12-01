@@ -100,7 +100,7 @@ const STAFF_EVERYONE = new Set([
 const STAFF_READ_ONLY = new Set(["app_config", "health_item_types", "baladiya_licenses"]);
 const STAFF_BY_FLAG = [
   { flag: "hai", tables: ["hai_ssi_surveillance", "hai_icu_surveillance", "hai_ob_surveillance", "hai_vae_monitoring", "hai_monthly_indicators", "hai_care_bundle_forms"] },
-  { flag: "icRounds", tables: ["ic_rounds", "ic_round_checklists"] },
+  { flag: "icRounds", tables: ["ic_rounds", "ic_round_checklists", "ic_round_hidden"] },
   { flag: "nursingRounds", tables: ["nursing_rounds"] },
   { flag: "qualityRounds", tables: ["quality_rounds", "quality_policy_tracker"] },
 ];

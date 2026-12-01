@@ -26,6 +26,7 @@ const UNIQUE = {
   users: [["username"]],
   lecture_attendance: [["lecture_id", "employee_no"]],
   duty_rosters: [["dept", "month"]],
+  ic_round_hidden: [["template", "area"]],
   vaccine_lots: [["code"]],
 };
 // Plain indexes for the columns pages filter on most.
