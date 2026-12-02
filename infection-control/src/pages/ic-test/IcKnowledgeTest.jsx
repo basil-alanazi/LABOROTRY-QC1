@@ -138,6 +138,17 @@ export default function IcKnowledgeTest() {
     return true;
   });
 
+  // Deleting a result frees that attempt, so the employee can take the test again.
+  async function deleteAttempt(a) {
+    const emp = employeeFor(a.employee_id);
+    if (!confirm(`${t("Delete this test result?")} ${emp?.name || ""} — ${a.score}/${a.total}`)) return;
+    const { error } = await supabase.from("ic_test_attempts").delete().eq("id", a.id);
+    if (error) return flash({ type: "error", text: "Could not delete: " + error.message });
+    flash({ type: "success", text: t("Result deleted — the employee can take the test again") });
+    setExpandedId(null);
+    loadAll();
+  }
+
   async function issueRetakeCode(employeeId) {
     const code = genCode();
     const existing = accessFor(employeeId);
@@ -310,6 +321,14 @@ export default function IcKnowledgeTest() {
                             {t("View employee signature")}
                           </a>
                         )}
+                        <button
+                          type="button"
+                          onClick={() => deleteAttempt(a)}
+                          className="flex items-center gap-1 rounded-lg border border-red-200 px-2.5 py-1 font-medium text-red-600 hover:bg-red-50"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                          {t("Delete result")}
+                        </button>
                         <button
                           type="button"
                           onClick={() => issueRetakeCode(a.employee_id)}
