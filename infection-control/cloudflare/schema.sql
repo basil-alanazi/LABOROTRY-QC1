@@ -232,7 +232,13 @@ CREATE TABLE IF NOT EXISTS "employee_exposures" (
   "deleted_by" TEXT,
   "deleted_at" TEXT,
   "created_at" TEXT,
-  "updated_at" TEXT
+  "updated_at" TEXT,
+  "refused" INTEGER DEFAULT 0,
+  "refusal_what" TEXT DEFAULT '',
+  "refusal_reason" TEXT DEFAULT '',
+  "refusal_signature_path" TEXT,
+  "refused_at" TEXT,
+  "refusal_witness" TEXT DEFAULT ''
 );
 CREATE INDEX IF NOT EXISTS "employee_exposures_employee_id_idx" ON "employee_exposures" ("employee_id");
 
