@@ -6,6 +6,7 @@ import { useAuth } from "../../lib/auth.jsx";
 import { useLanguage } from "../../lib/i18n.jsx";
 import { fetchAllRows } from "../../lib/fetchAll";
 import { fmtDate } from "../../lib/dates";
+import DateInput from "../../components/DateInput.jsx";
 
 export const VACCINATION_STOCK_DEPARTMENT = "EMPLOYEE HEALTH CLINIC VACCINATION STOCK";
 const DEPT = VACCINATION_STOCK_DEPARTMENT;
@@ -389,7 +390,7 @@ export default function VaccinationStock() {
           </label>
           <label className="flex flex-col gap-1 text-xs">
             <span className="font-medium text-slate-600">{t("Expiry date")}</span>
-            <input type="date" className="input" value={recv.expiry_date} onChange={(e) => setRecv({ ...recv, expiry_date: e.target.value })} />
+            <DateInput className="input" value={recv.expiry_date} onChange={(e) => setRecv({ ...recv, expiry_date: e.target.value })} />
           </label>
           <label className="flex flex-col gap-1 text-xs">
             <span className="font-medium text-slate-600">{t("Quantity to be Added")}</span>
@@ -582,7 +583,7 @@ export default function VaccinationStock() {
                           return (
                             <tr key={l.id} className="border-t border-slate-100">
                               <td className="px-2 py-1"><input className="input-cell w-32 font-mono" value={l._batch} onChange={(e) => set({ _batch: e.target.value })} /></td>
-                              <td className="px-2 py-1"><input type="date" className="input-cell w-36" value={l._exp} onChange={(e) => set({ _exp: e.target.value })} /></td>
+                              <td className="px-2 py-1"><DateInput className="input-cell w-36" value={l._exp} onChange={(e) => set({ _exp: e.target.value })} /></td>
                               <td className="px-2 py-1"><input type="number" min="0" className="input-cell w-20" value={l._recv} onChange={(e) => set({ _recv: e.target.value })} /></td>
                               <td className="px-2 py-1"><input type="number" min="0" className="input-cell w-20 font-semibold" value={l._left} onChange={(e) => set({ _left: e.target.value })} /></td>
                               <td className="px-2 py-1 font-mono text-xs text-slate-400">{l.code}</td>

@@ -1,3 +1,4 @@
+import { dmyCell } from "./exportExcel";
 import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
 
@@ -18,7 +19,7 @@ export function downloadPdf(filename, docTitle, tables) {
     autoTable(doc, {
       startY: title ? y + 4 : y,
       head: [headers],
-      body: rows,
+      body: rows.map((r) => r.map(dmyCell)),
       styles: { fontSize: 8, cellPadding: 2 },
       headStyles: { fillColor: [173, 99, 64] },
       margin: { left: 14, right: 14 },

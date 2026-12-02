@@ -7,6 +7,7 @@ import { downloadExcel } from "../../lib/exportExcel";
 import { downloadPdf } from "../../lib/exportPdf";
 import { fetchAllRows } from "../../lib/fetchAll";
 import { fmtDate } from "../../lib/dates";
+import DateInput from "../../components/DateInput.jsx";
 
 const QUALITY_ROUND_ATTACHMENTS_BUCKET = "quality-round-attachments";
 
@@ -330,10 +331,9 @@ export default function QualityRounds() {
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           <Field label={t("Date")}>
             {isAdmin ? (
-              <input type="date" className="input" value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} required />
+              <DateInput className="input" value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} required />
             ) : (
-              <input
-                type="date"
+              <DateInput
                 className="input bg-slate-50 text-slate-500"
                 value={todayStr()}
                 disabled
@@ -409,7 +409,7 @@ export default function QualityRounds() {
                 )}
               </Field>
               <Field label={t("Date of Discussion")}>
-                <input type="date" className="input" value={form.date_of_discussion} onChange={(e) => setForm({ ...form, date_of_discussion: e.target.value })} />
+                <DateInput className="input" value={form.date_of_discussion} onChange={(e) => setForm({ ...form, date_of_discussion: e.target.value })} />
               </Field>
             </div>
             <Field label={t("Corrective Action")}>
@@ -543,13 +543,13 @@ export default function QualityRounds() {
                         <input className="input-cell w-24 disabled:bg-transparent disabled:text-slate-700" value={r.policy_no} onChange={(e) => updatePolicyField(r.id, { policy_no: e.target.value })} onBlur={() => savePolicy(r)} disabled={!isAdmin} />
                       </td>
                       <td className="px-3 py-1.5">
-                        <input type="date" className="input-cell w-32 disabled:bg-transparent disabled:text-slate-700" value={r.issue_date || ""} onChange={(e) => onPolicyIssueDateChange(r, e.target.value)} onBlur={() => savePolicy(r)} disabled={!isAdmin} />
+                        <DateInput className="input-cell w-32 disabled:bg-transparent disabled:text-slate-700" value={r.issue_date || ""} onChange={(e) => onPolicyIssueDateChange(r, e.target.value)} onBlur={() => savePolicy(r)} disabled={!isAdmin} />
                       </td>
                       <td className="px-3 py-1.5">
-                        <input type="date" className="input-cell w-32 disabled:bg-transparent disabled:text-slate-700" value={r.revision_date || ""} onChange={(e) => updatePolicyField(r.id, { revision_date: e.target.value })} onBlur={() => savePolicy(r)} disabled={!isAdmin} />
+                        <DateInput className="input-cell w-32 disabled:bg-transparent disabled:text-slate-700" value={r.revision_date || ""} onChange={(e) => updatePolicyField(r.id, { revision_date: e.target.value })} onBlur={() => savePolicy(r)} disabled={!isAdmin} />
                       </td>
                       <td className="px-3 py-1.5">
-                        <input type="date" className="input-cell w-32 disabled:bg-transparent disabled:text-slate-700" value={r.expiry_date || ""} onChange={(e) => updatePolicyField(r.id, { expiry_date: e.target.value })} onBlur={() => savePolicy(r)} disabled={!isAdmin} />
+                        <DateInput className="input-cell w-32 disabled:bg-transparent disabled:text-slate-700" value={r.expiry_date || ""} onChange={(e) => updatePolicyField(r.id, { expiry_date: e.target.value })} onBlur={() => savePolicy(r)} disabled={!isAdmin} />
                       </td>
                       <td className="px-3 py-1.5">{badge && <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${badge.cls}`}>{t(badge.label)}</span>}</td>
                       <td className="px-3 py-1.5 text-center">
@@ -635,8 +635,7 @@ function RoundRow({ r, canEdit, onDelete, onToggleStatus, onAddAttachment, onRem
             <div className="mb-3 flex flex-wrap items-center gap-3 text-xs text-slate-500">
               <label className="flex items-center gap-1.5">
                 {t("Date of discussion:")}
-                <input
-                  type="date"
+                <DateInput
                   className="input-cell w-32 disabled:bg-slate-50 disabled:text-slate-600"
                   value={r.date_of_discussion || ""}
                   onChange={(e) => onFieldChange({ date_of_discussion: e.target.value })}

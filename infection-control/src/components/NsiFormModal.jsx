@@ -5,6 +5,7 @@ import { useLanguage } from "../lib/i18n.jsx";
 import rabiaLogo from "../assets/rabia-logo.jpg";
 import PrintPortal from "./PrintPortal";
 import { fmtDate } from "../lib/dates";
+import DateInput from "./DateInput.jsx";
 
 const NSI_BUCKET = "employee-health-attachments";
 const todayStr = () => new Date().toISOString().slice(0, 10);
@@ -277,7 +278,7 @@ export default function NsiFormModal({ nsiCase, emp, onClose, flash, onSaved }) 
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             <label className="flex flex-col gap-1 text-xs text-slate-500">
               {t("Date of Incident")}
-              <input type="date" className="input" value={data.incident_date} onChange={(e) => set({ incident_date: e.target.value })} />
+              <DateInput className="input" value={data.incident_date} onChange={(e) => set({ incident_date: e.target.value })} />
             </label>
             <label className="flex flex-col gap-1 text-xs text-slate-500">
               {t("Time of Incident")}
@@ -285,7 +286,7 @@ export default function NsiFormModal({ nsiCase, emp, onClose, flash, onSaved }) 
             </label>
             <label className="flex flex-col gap-1 text-xs text-slate-500">
               {t("Date of Reporting")}
-              <input type="date" className="input" value={data.reporting_date} onChange={(e) => set({ reporting_date: e.target.value })} />
+              <DateInput className="input" value={data.reporting_date} onChange={(e) => set({ reporting_date: e.target.value })} />
             </label>
             <label className="flex flex-col gap-1 text-xs text-slate-500">
               {t("Time of Reporting")}
@@ -362,7 +363,7 @@ export default function NsiFormModal({ nsiCase, emp, onClose, flash, onSaved }) 
             </label>
             <label className="flex flex-col gap-1 text-xs text-slate-500">
               {t("Date")}
-              <input type="date" className="input" value={data.doctor_sign_date} onChange={(e) => set({ doctor_sign_date: e.target.value })} />
+              <DateInput className="input" value={data.doctor_sign_date} onChange={(e) => set({ doctor_sign_date: e.target.value })} />
             </label>
           </div>
           <label className="mt-2 flex flex-col gap-1 text-xs text-slate-500">
@@ -388,7 +389,7 @@ export default function NsiFormModal({ nsiCase, emp, onClose, flash, onSaved }) 
             </label>
             <label className="flex flex-col gap-1 text-xs text-slate-500">
               {t("Date")}
-              <input type="date" className="input" value={data.physician_sign_date} onChange={(e) => set({ physician_sign_date: e.target.value })} />
+              <DateInput className="input" value={data.physician_sign_date} onChange={(e) => set({ physician_sign_date: e.target.value })} />
             </label>
           </div>
           <div className="mt-2">

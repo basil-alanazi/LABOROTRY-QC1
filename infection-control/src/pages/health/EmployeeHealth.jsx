@@ -19,6 +19,7 @@ import rabiaLogo from "../../assets/rabia-logo.jpg";
 import { fmtDate } from "../../lib/dates";
 import BarcodeScannerModal from "../../components/BarcodeScannerModal";
 import { findLot, looksLikeLotCode, takeOneDose } from "../../lib/vaccineLots";
+import DateInput from "../../components/DateInput.jsx";
 
 const TABS = [
   { key: "compliance", label: "Overdue & Missing" },
@@ -1150,7 +1151,7 @@ export default function EmployeeHealth() {
                     <input className="input-cell w-20" value={emp.iqama_no} disabled={!rowEditing || !canEdit} onChange={(e) => updateEmployeeField(emp.id, { iqama_no: e.target.value })} onBlur={() => saveEmployee(emp)} />
                   </td>
                   <td className="border-r border-slate-100 px-2 py-1">
-                    <input type="date" className="input-cell w-28" value={emp.date_of_birth || ""} disabled={!rowEditing || !canEdit} onChange={(e) => updateEmployeeField(emp.id, { date_of_birth: e.target.value })} onBlur={() => saveEmployee(emp)} />
+                    <DateInput className="input-cell w-28" value={emp.date_of_birth || ""} disabled={!rowEditing || !canEdit} onChange={(e) => updateEmployeeField(emp.id, { date_of_birth: e.target.value })} onBlur={() => saveEmployee(emp)} />
                   </td>
                   <td className="border-r border-slate-100 px-2 py-1">
                     <input className="input-cell w-20" value={emp.phone} disabled={!rowEditing || !canEdit} onChange={(e) => updateEmployeeField(emp.id, { phone: e.target.value })} onBlur={() => saveEmployee(emp)} />
@@ -1277,8 +1278,7 @@ export default function EmployeeHealth() {
                                 <div className="grid grid-cols-2 gap-2">
                                   <label className="flex flex-col gap-1 text-xs text-slate-500">
                                     {t("1st PPD")}
-                                    <input
-                                      type="date"
+                                    <DateInput
                                       className="input"
                                       value={s.ppd_test_date || ""}
                                       disabled={!rowEditing || !canEdit}
@@ -1290,8 +1290,7 @@ export default function EmployeeHealth() {
                                   </label>
                                   <label className="flex flex-col gap-1 text-xs text-slate-500">
                                     {t("2nd PPD")}
-                                    <input
-                                      type="date"
+                                    <DateInput
                                       className="input"
                                       value={s.ppd_2nd_test_date || ""}
                                       disabled={!rowEditing || !canEdit}
@@ -1307,8 +1306,7 @@ export default function EmployeeHealth() {
                                 </div>
                                 <label className="flex flex-col gap-1 text-xs text-slate-500">
                                   {t("PPD Next Due")}
-                                  <input
-                                    type="date"
+                                  <DateInput
                                     className="input"
                                     value={s.ppd_next_due_date || ""}
                                     disabled={!rowEditing || !canEdit}
@@ -1353,8 +1351,7 @@ export default function EmployeeHealth() {
                                       .map((c) => (
                                         <div key={c.id} className="rounded-lg border border-slate-200 bg-slate-50 p-2">
                                           <div className="flex items-center justify-between gap-2">
-                                            <input
-                                              type="date"
+                                            <DateInput
                                               className="input-cell flex-1"
                                               value={c.incident_date || ""}
                                               onChange={(e) => updateNsiField(c.id, { incident_date: e.target.value })}
@@ -1431,8 +1428,7 @@ export default function EmployeeHealth() {
                         </select>
                       </td>
                       <td className="border-r border-amber-100 bg-amber-50/30 px-2 py-1">
-                        <input
-                          type="date"
+                        <DateInput
                           className="input-cell w-28"
                           value={s.stool_urine_test_date || ""}
                           disabled={!rowEditing || !canEdit}
@@ -1441,7 +1437,7 @@ export default function EmployeeHealth() {
                         />
                       </td>
                       <td className="border-r border-amber-100 bg-amber-50/30 px-2 py-1">
-                        <input type="date" className="input-cell w-28" value={s.stool_urine_next_due_date || ""} disabled={!rowEditing || !canEdit} onChange={(e) => setStatusField(emp.id, { stool_urine_next_due_date: e.target.value })} onBlur={() => saveStatusRow(emp)} />
+                        <DateInput className="input-cell w-28" value={s.stool_urine_next_due_date || ""} disabled={!rowEditing || !canEdit} onChange={(e) => setStatusField(emp.id, { stool_urine_next_due_date: e.target.value })} onBlur={() => saveStatusRow(emp)} />
                       </td>
                     </>
                   )}
@@ -1492,8 +1488,7 @@ export default function EmployeeHealth() {
                                     <div key={d} className="grid grid-cols-2 gap-2">
                                       <label className="flex flex-col gap-1 text-xs text-slate-500">
                                         D{d} Date
-                                        <input
-                                          type="date"
+                                        <DateInput
                                           className="input"
                                           value={getDoseField(emp.id, item.id, d, "date")}
                                           disabled={!rowEditing || !canEdit}
@@ -1873,8 +1868,7 @@ export default function EmployeeHealth() {
                         </p>
                       </div>
                       <div className="flex flex-wrap items-center gap-2">
-                        <input
-                          type="date"
+                        <DateInput
                           className="input-cell w-32"
                           value={s.ppd_test_date || ""}
                           onChange={(e) => setStatusField(emp.id, { ppd_test_date: e.target.value, ppd_next_due_date: e.target.value ? addMonths(e.target.value, 12) : "" })}
@@ -1945,7 +1939,7 @@ export default function EmployeeHealth() {
                 <input className="input sm:col-span-2" value={emp.name} onChange={(e) => updateEmployeeField(emp.id, { name: e.target.value })} placeholder={t("Name")} />
                 <input className="input sm:col-span-1" value={emp.file_no} onChange={(e) => updateEmployeeField(emp.id, { file_no: e.target.value })} placeholder={t("File #")} />
                 <input className="input sm:col-span-1" value={emp.iqama_no} onChange={(e) => updateEmployeeField(emp.id, { iqama_no: e.target.value })} placeholder={t("Iqama #")} />
-                <input type="date" className="input sm:col-span-1" value={emp.date_of_birth || ""} onChange={(e) => updateEmployeeField(emp.id, { date_of_birth: e.target.value })} />
+                <DateInput className="input sm:col-span-1" value={emp.date_of_birth || ""} onChange={(e) => updateEmployeeField(emp.id, { date_of_birth: e.target.value })} />
                 <input className="input sm:col-span-1" value={emp.phone} onChange={(e) => updateEmployeeField(emp.id, { phone: e.target.value })} placeholder={t("Phone")} />
                 <select className="input sm:col-span-1" value={emp.department} onChange={(e) => updateEmployeeField(emp.id, { department: e.target.value })}>
                   {departments.map((d) => (
@@ -1979,7 +1973,7 @@ export default function EmployeeHealth() {
             <input className="input" value={employeeForm.name} onChange={(e) => setEmployeeForm({ ...employeeForm, name: e.target.value })} placeholder={t("Name")} required />
             <input className="input" value={employeeForm.file_no} onChange={(e) => setEmployeeForm({ ...employeeForm, file_no: e.target.value })} placeholder={t("File #")} />
             <input className="input" value={employeeForm.iqama_no} onChange={(e) => setEmployeeForm({ ...employeeForm, iqama_no: e.target.value })} placeholder={t("Iqama #")} />
-            <input type="date" className="input" value={employeeForm.date_of_birth} onChange={(e) => setEmployeeForm({ ...employeeForm, date_of_birth: e.target.value })} placeholder={t("Date of birth")} />
+            <DateInput className="input" value={employeeForm.date_of_birth} onChange={(e) => setEmployeeForm({ ...employeeForm, date_of_birth: e.target.value })} placeholder={t("Date of birth")} />
             <input className="input" value={employeeForm.phone} onChange={(e) => setEmployeeForm({ ...employeeForm, phone: e.target.value })} placeholder={t("Phone")} />
             <select className="input" value={employeeForm.department} onChange={(e) => setEmployeeForm({ ...employeeForm, department: e.target.value })} required>
               <option value="">{t("Department")}</option>
@@ -2224,8 +2218,7 @@ export default function EmployeeHealth() {
                 onChange={(e) => setEditingEmployee({ ...editingEmployee, iqama_no: e.target.value })}
                 placeholder={t("Iqama #")}
               />
-              <input
-                type="date"
+              <DateInput
                 className="input"
                 value={editingEmployee.date_of_birth || ""}
                 onChange={(e) => setEditingEmployee({ ...editingEmployee, date_of_birth: e.target.value })}

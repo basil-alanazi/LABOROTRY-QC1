@@ -8,6 +8,7 @@ import { fmtDate } from "../../lib/dates";
 import { compressImage } from "../../lib/compressImage";
 import { CHECKLISTS, CHECKLIST_BY_KEY, blankItems, complianceColor, departmentName, score } from "./checklists/index.js";
 import { printChecklist } from "./checklistPrint.js";
+import DateInput from "../../components/DateInput.jsx";
 
 const BUCKET = "ic-round-attachments";
 const OTHER = "__other__";
@@ -319,7 +320,7 @@ export default function ChecklistRound({ rounds, loading, reload, onSaved }) {
           </div>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
             <Field label={t("Date")}>
-              <input type="date" className="input disabled:bg-slate-50" value={isAdmin ? date : editing?.date || todayStr()} onChange={(e) => setDate(e.target.value)} disabled={!isAdmin} />
+              <DateInput className="input disabled:bg-slate-50" value={isAdmin ? date : editing?.date || todayStr()} onChange={(e) => setDate(e.target.value)} disabled={!isAdmin} />
             </Field>
             <Field label={t("Department")}>
               <select
@@ -451,7 +452,7 @@ export default function ChecklistRound({ rounds, loading, reload, onSaved }) {
                 </div>
                 <div className="flex flex-col gap-3">
                   <Field label={t("Follow-up required on")}>
-                    <input type="date" className="input" value={followUp} onChange={(e) => setFollowUp(e.target.value)} />
+                    <DateInput className="input" value={followUp} onChange={(e) => setFollowUp(e.target.value)} />
                   </Field>
                   <div className="flex flex-col gap-1 text-sm">
                     <span className="font-medium text-slate-600">{t("General photos / files")}</span>

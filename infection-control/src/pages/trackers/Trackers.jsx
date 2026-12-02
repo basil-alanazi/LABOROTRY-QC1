@@ -9,6 +9,7 @@ import { fetchAllRows } from "../../lib/fetchAll";
 import StandardsTrackerPanel from "./StandardsTrackerPanel.jsx";
 import IpcTrackerPanel from "./IpcTrackerPanel.jsx";
 import FormsPanel from "./FormsPanel.jsx";
+import DateInput from "../../components/DateInput.jsx";
 
 const TRACKER_ATTACHMENTS_BUCKET = "tracker-attachments";
 
@@ -466,10 +467,10 @@ export default function Trackers() {
                         </select>
                       </td>
                       <td className="px-3 py-1.5">
-                        <input type="date" className="input-cell w-32" value={r.issue_date || ""} onChange={(e) => onLicenseIssueDateChange(r, e.target.value)} onBlur={() => saveLicense(r)} />
+                        <DateInput className="input-cell w-32" value={r.issue_date || ""} onChange={(e) => onLicenseIssueDateChange(r, e.target.value)} onBlur={() => saveLicense(r)} />
                       </td>
                       <td className="px-3 py-1.5">
-                        <input type="date" className="input-cell w-32" value={r.expiry_date || ""} onChange={(e) => updateLicenseField(r.id, { expiry_date: e.target.value })} onBlur={() => saveLicense(r)} />
+                        <DateInput className="input-cell w-32" value={r.expiry_date || ""} onChange={(e) => updateLicenseField(r.id, { expiry_date: e.target.value })} onBlur={() => saveLicense(r)} />
                       </td>
                       <td className="px-3 py-1.5">{badge && <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${badge.cls}`}>{badge.label}</span>}</td>
                       <td className="px-3 py-1.5">
@@ -542,13 +543,13 @@ export default function Trackers() {
                         <input className="input-cell w-24" value={r.policy_no} onChange={(e) => updatePolicyField(r.id, { policy_no: e.target.value })} onBlur={() => savePolicy(r)} />
                       </td>
                       <td className="px-3 py-1.5">
-                        <input type="date" className="input-cell w-32" value={r.issue_date || ""} onChange={(e) => onPolicyIssueDateChange(r, e.target.value)} onBlur={() => savePolicy(r)} />
+                        <DateInput className="input-cell w-32" value={r.issue_date || ""} onChange={(e) => onPolicyIssueDateChange(r, e.target.value)} onBlur={() => savePolicy(r)} />
                       </td>
                       <td className="px-3 py-1.5">
-                        <input type="date" className="input-cell w-32" value={r.revision_date || ""} onChange={(e) => updatePolicyField(r.id, { revision_date: e.target.value })} onBlur={() => savePolicy(r)} />
+                        <DateInput className="input-cell w-32" value={r.revision_date || ""} onChange={(e) => updatePolicyField(r.id, { revision_date: e.target.value })} onBlur={() => savePolicy(r)} />
                       </td>
                       <td className="px-3 py-1.5">
-                        <input type="date" className="input-cell w-32" value={r.expiry_date || ""} onChange={(e) => updatePolicyField(r.id, { expiry_date: e.target.value })} onBlur={() => savePolicy(r)} />
+                        <DateInput className="input-cell w-32" value={r.expiry_date || ""} onChange={(e) => updatePolicyField(r.id, { expiry_date: e.target.value })} onBlur={() => savePolicy(r)} />
                       </td>
                       <td className="px-3 py-1.5">{badge && <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${badge.cls}`}>{t(badge.label)}</span>}</td>
                       <td className="px-3 py-1.5 text-center">
@@ -629,10 +630,10 @@ export default function Trackers() {
                         </select>
                       </td>
                       <td className="px-3 py-1.5">
-                        <input type="date" className="input-cell w-32" value={r.sent_on || ""} onChange={(e) => updateCultureField(r.id, { sent_on: e.target.value })} onBlur={() => saveCulture(r)} />
+                        <DateInput className="input-cell w-32" value={r.sent_on || ""} onChange={(e) => updateCultureField(r.id, { sent_on: e.target.value })} onBlur={() => saveCulture(r)} />
                       </td>
                       <td className="px-3 py-1.5">
-                        <input type="date" className="input-cell w-32" value={r.next_due || ""} onChange={(e) => updateCultureField(r.id, { next_due: e.target.value })} onBlur={() => saveCulture(r)} />
+                        <DateInput className="input-cell w-32" value={r.next_due || ""} onChange={(e) => updateCultureField(r.id, { next_due: e.target.value })} onBlur={() => saveCulture(r)} />
                       </td>
                       <td className="px-3 py-1.5">{badge && <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${badge.cls}`}>{t(badge.label)}</span>}</td>
                       <td className="px-3 py-1.5">
@@ -708,10 +709,10 @@ export default function Trackers() {
                         </select>
                       </td>
                       <td className="px-3 py-1.5">
-                        <input type="date" className="input-cell w-32" value={r.renewed_on || ""} onChange={(e) => updateAgreementField(r.id, { renewed_on: e.target.value })} onBlur={() => saveAgreement(r)} />
+                        <DateInput className="input-cell w-32" value={r.renewed_on || ""} onChange={(e) => updateAgreementField(r.id, { renewed_on: e.target.value })} onBlur={() => saveAgreement(r)} />
                       </td>
                       <td className="px-3 py-1.5">
-                        <input type="date" className="input-cell w-32" value={r.next_due || ""} onChange={(e) => updateAgreementField(r.id, { next_due: e.target.value })} onBlur={() => saveAgreement(r)} />
+                        <DateInput className="input-cell w-32" value={r.next_due || ""} onChange={(e) => updateAgreementField(r.id, { next_due: e.target.value })} onBlur={() => saveAgreement(r)} />
                       </td>
                       <td className="px-3 py-1.5">{badge && <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${badge.cls}`}>{t(badge.label)}</span>}</td>
                       <td className="px-3 py-1.5">

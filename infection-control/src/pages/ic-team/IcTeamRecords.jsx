@@ -6,6 +6,7 @@ import { useLanguage } from "../../lib/i18n.jsx";
 import { fetchAllRows } from "../../lib/fetchAll";
 import { downloadExcel } from "../../lib/exportExcel";
 import { fmtDate } from "../../lib/dates";
+import DateInput from "../../components/DateInput.jsx";
 
 const BUCKET = "tracker-attachments";
 const todayStr = () => new Date().toISOString().slice(0, 10);
@@ -203,7 +204,7 @@ export default function IcTeamRecords({ kind }) {
             </label>
             <label className="flex flex-col gap-1 text-xs">
               <span className="font-medium text-slate-600">{t("Date")}</span>
-              <input type="date" className="input" value={form.record_date} onChange={(e) => setForm({ ...form, record_date: e.target.value })} />
+              <DateInput className="input" value={form.record_date} onChange={(e) => setForm({ ...form, record_date: e.target.value })} />
             </label>
           </>
         ) : (
@@ -291,7 +292,7 @@ export default function IcTeamRecords({ kind }) {
                       <input className="input-cell w-full min-w-[120px]" value={r.department || ""} onChange={(e) => patchLocal(r.id, { department: e.target.value })} onBlur={(e) => save(r, { department: e.target.value.trim() })} />
                     </td>
                     <td className="px-3 py-2">
-                      <input type="date" className="input-cell w-36" title={fmtDate(r.record_date)} value={r.record_date || ""} onChange={(e) => save(r, { record_date: e.target.value || null })} />
+                      <DateInput className="input-cell w-36" title={fmtDate(r.record_date)} value={r.record_date || ""} onChange={(e) => save(r, { record_date: e.target.value || null })} />
                     </td>
                   </>
                 ) : (

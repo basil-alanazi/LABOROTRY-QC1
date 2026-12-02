@@ -8,6 +8,7 @@ import { downloadPdf } from "../../lib/exportPdf";
 import { fetchAllRows } from "../../lib/fetchAll";
 import { fmtDate } from "../../lib/dates";
 import { FOLLOW_UP_LABELS, followUpStatus, overdueFollowUps, addDays, todayIso } from "./ssiFollowUp";
+import DateInput from "../../components/DateInput.jsx";
 
 const todayStr = () => new Date().toISOString().slice(0, 10);
 // Rows already marked "Updated in Seha" sink to the bottom, so whoever's
@@ -1389,10 +1390,10 @@ function GridText({ value, onChange, onBlur, placeholder, disabled, className = 
   );
 }
 function GridDate({ value, onChange, onBlur, disabled, className = "" }) {
-  return <input type="date" className={`input-cell w-full min-w-[7rem] ${className}`} value={value ?? ""} onChange={onChange} onBlur={onBlur} disabled={disabled} />;
+  return <DateInput className={`input-cell w-full min-w-[7rem] ${className}`} value={value ?? ""} onChange={onChange} onBlur={onBlur} disabled={disabled} />;
 }
 
-// Native <input type="date"> renders its text in whatever format the
+// Native <DateInput> renders its text in whatever format the
 // viewer's own browser/OS locale uses (often month-first), which HTML
 // attributes can't reliably override. For Date of Birth we want a fixed
 // day/month/year reading regardless of that, so this is a plain text

@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from "react";
 import { Printer } from "lucide-react";
 import { useLanguage } from "../../lib/i18n.jsx";
 import { fmtDate } from "../../lib/dates";
+import DateInput from "../../components/DateInput.jsx";
 
 const GOOD = 90; // ≥90% susceptible: suitable for empirical use
 const POOR = 70; // <70%: not reliable empirically
@@ -102,11 +103,11 @@ export default function AntibiogramReport({ frameRef }) {
       <div className="flex flex-wrap items-end gap-2 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
         <label className="flex flex-col gap-1 text-xs">
           <span className="font-medium text-slate-600">{t("From")}</span>
-          <input type="date" className="input" value={from} onChange={(e) => setFrom(e.target.value)} />
+          <DateInput className="input" value={from} onChange={(e) => setFrom(e.target.value)} />
         </label>
         <label className="flex flex-col gap-1 text-xs">
           <span className="font-medium text-slate-600">{t("To")}</span>
-          <input type="date" className="input" value={to} onChange={(e) => setTo(e.target.value)} />
+          <DateInput className="input" value={to} onChange={(e) => setTo(e.target.value)} />
         </label>
         <label className="flex flex-col gap-1 text-xs">
           <span className="font-medium text-slate-600">{t("Specimen")}</span>

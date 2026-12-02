@@ -6,6 +6,7 @@ import { useLanguage } from "../../lib/i18n.jsx";
 import { downloadExcel } from "../../lib/exportExcel";
 import { downloadPdf } from "../../lib/exportPdf";
 import { fmtDate } from "../../lib/dates";
+import DateInput from "../../components/DateInput.jsx";
 
 const CASE_ATTACHMENTS_BUCKET = "case-attachments";
 
@@ -242,7 +243,7 @@ export default function CommunicableCases() {
             </Field>
           )}
           <Field label={t("Reported to Health Authority")}>
-            <input type="date" className="input" value={form.reported_at} onChange={(e) => setForm({ ...form, reported_at: e.target.value })} />
+            <DateInput className="input" value={form.reported_at} onChange={(e) => setForm({ ...form, reported_at: e.target.value })} />
           </Field>
         </div>
 

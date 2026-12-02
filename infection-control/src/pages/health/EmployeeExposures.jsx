@@ -6,6 +6,7 @@ import { useLanguage } from "../../lib/i18n.jsx";
 import { fmtDate } from "../../lib/dates";
 import { downloadExcel } from "../../lib/exportExcel";
 import { printExposureForms, printExposureList } from "./exposurePrint.js";
+import DateInput from "../../components/DateInput.jsx";
 
 // Employees exposed to a communicable disease: the disease, whether the
 // source case is confirmed or suspected, the medicine given (prophylaxis),
@@ -286,8 +287,8 @@ export default function EmployeeExposures({ employees }) {
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-[2fr_1.5fr_1fr_1fr_auto]">
               <input className="input" placeholder={t("Medicine")} value={bulk.drug} onChange={(e) => setBulk({ ...bulk, drug: e.target.value })} />
               <input className="input" placeholder={t("Dose / how often")} value={bulk.dose} onChange={(e) => setBulk({ ...bulk, dose: e.target.value })} />
-              <input type="date" className="input" title={t("From")} value={bulk.start} onChange={(e) => setBulk({ ...bulk, start: e.target.value })} />
-              <input type="date" className="input" title={t("To")} value={bulk.end} onChange={(e) => setBulk({ ...bulk, end: e.target.value })} />
+              <DateInput className="input" title={t("From")} value={bulk.start} onChange={(e) => setBulk({ ...bulk, start: e.target.value })} />
+              <DateInput className="input" title={t("To")} value={bulk.end} onChange={(e) => setBulk({ ...bulk, end: e.target.value })} />
               <button onClick={applyBulk} disabled={bulkBusy} className="rounded-lg bg-teal-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
                 {bulkBusy ? t("Saving…") : t("Save")}
               </button>
@@ -295,7 +296,7 @@ export default function EmployeeExposures({ employees }) {
           )}
           {bulk?.kind === "followup" && (
             <div className="flex flex-wrap items-center gap-2">
-              <input type="date" className="input w-44" value={bulk.date} onChange={(e) => setBulk({ ...bulk, date: e.target.value })} />
+              <DateInput className="input w-44" value={bulk.date} onChange={(e) => setBulk({ ...bulk, date: e.target.value })} />
               {[3, 7, 14, 21].map((n) => (
                 <button type="button" key={n} onClick={() => setBulk({ ...bulk, date: addDays(todayStr(), n) })} className="rounded border border-slate-200 bg-white px-2 py-1 text-xs text-slate-600">
                   +{n} {t("days")}
@@ -362,7 +363,7 @@ export default function EmployeeExposures({ employees }) {
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
             <Field label={t("Exposure date")}>
-              <input type="date" className="input" value={form.exposure_date || ""} onChange={(e) => setF({ exposure_date: e.target.value })} />
+              <DateInput className="input" value={form.exposure_date || ""} onChange={(e) => setF({ exposure_date: e.target.value })} />
             </Field>
             <Field label={t("Disease")}>
               <select
@@ -432,8 +433,8 @@ export default function EmployeeExposures({ employees }) {
               <div key={i} className="grid grid-cols-2 gap-2 sm:grid-cols-[2fr_1.5fr_1fr_1fr_auto]">
                 <input className="input" placeholder={t("Medicine")} value={p.drug} onChange={(e) => setRow("prophylaxis", i, { drug: e.target.value })} />
                 <input className="input" placeholder={t("Dose / how often")} value={p.dose} onChange={(e) => setRow("prophylaxis", i, { dose: e.target.value })} />
-                <input type="date" className="input" title={t("From")} value={p.start || ""} onChange={(e) => setRow("prophylaxis", i, { start: e.target.value })} />
-                <input type="date" className="input" title={t("To")} value={p.end || ""} onChange={(e) => setRow("prophylaxis", i, { end: e.target.value })} />
+                <DateInput className="input" title={t("From")} value={p.start || ""} onChange={(e) => setRow("prophylaxis", i, { start: e.target.value })} />
+                <DateInput className="input" title={t("To")} value={p.end || ""} onChange={(e) => setRow("prophylaxis", i, { end: e.target.value })} />
                 <button type="button" onClick={() => delRow("prophylaxis", i)} className="rounded-lg p-2 text-slate-400 hover:bg-red-50 hover:text-red-600">
                   <Trash2 className="h-4 w-4" />
                 </button>
@@ -457,7 +458,7 @@ export default function EmployeeExposures({ employees }) {
             {form.followups.length === 0 && <p className="text-xs text-slate-400">{t("No visits yet")}</p>}
             {form.followups.map((f, i) => (
               <div key={i} className="grid grid-cols-2 gap-2 sm:grid-cols-[1fr_1.5fr_3fr_auto]">
-                <input type="date" className="input" value={f.date || ""} onChange={(e) => setRow("followups", i, { date: e.target.value })} />
+                <DateInput className="input" value={f.date || ""} onChange={(e) => setRow("followups", i, { date: e.target.value })} />
                 <select className="input" value={f.result} onChange={(e) => setRow("followups", i, { result: e.target.value })}>
                   {["No symptoms", "Symptoms — under watch", "Test done — negative", "Test done — positive", "Referred to doctor"].map((x) => (
                     <option key={x} value={x}>
@@ -475,7 +476,7 @@ export default function EmployeeExposures({ employees }) {
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <Field label={t("Next follow-up date")}>
-              <input type="date" className="input disabled:bg-slate-50" disabled={form.outcome !== "open"} value={form.next_followup || ""} onChange={(e) => setF({ next_followup: e.target.value })} />
+              <DateInput className="input disabled:bg-slate-50" disabled={form.outcome !== "open"} value={form.next_followup || ""} onChange={(e) => setF({ next_followup: e.target.value })} />
               {form.outcome === "open" && (
                 <div className="mt-1 flex gap-1">
                   {[3, 7, 14, 21].map((n) => (
