@@ -1314,4 +1314,5 @@ export const ar = {
   "Sign again": "التوقيع مرة ثانية",
   "Choose what the employee refused": "اختر الشيء اللي رفضه الموظف",
   "The employee must sign the refusal": "لازم الموظف يوقع على الرفض",
+  "Type to search diseases…": "اكتب للبحث عن المرض…",
 };
