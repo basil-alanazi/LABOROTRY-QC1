@@ -39,6 +39,7 @@ export default function TakeIcTest() {
   const [, setTick] = useState(0); // re-render after choosing an answer
   const leftRef = useRef(0);
   const finishingRef = useRef(false);
+  const submittedRef = useRef(false); // the server has the answers
   const signatureRef = useRef(null);
 
   async function load() {
@@ -74,6 +75,7 @@ export default function TakeIcTest() {
     answersRef.current = {};
     leftRef.current = 0;
     finishingRef.current = false;
+    submittedRef.current = false;
     setLeftCount(0);
     setEndedForLeaving(false);
     setTest(data);
@@ -91,6 +93,7 @@ export default function TakeIcTest() {
     for (let tries = 0; tries < 4; tries++) {
       const { data, error: err } = await api("submit", { attempt_id: test.attempt_id, answers: answersRef.current, left_count: leftRef.current });
       if (data) {
+        submittedRef.current = true;
         setResult(data);
         return;
       }
@@ -157,7 +160,18 @@ export default function TakeIcTest() {
       history.pushState({ icTest: true }, "");
       left();
     };
+    // Closing the tab / browser: send the answers given so far, so the test
+    // is submitted (and counted) even though the page is gone.
+    const onHide = () => {
+      // Also when the test was just ending: that request may be cut off by the
+      // closing page, and the server ignores a second submit anyway.
+      if (submittedRef.current || !test) return;
+      finishingRef.current = true;
+      const body = JSON.stringify({ attempt_id: test.attempt_id, answers: answersRef.current, left_count: leftRef.current + 1 });
+      navigator.sendBeacon?.("/api/ic-test/submit", new Blob([body], { type: "application/json" }));
+    };
     const block = (e) => e.preventDefault();
+    window.addEventListener("pagehide", onHide);
     document.addEventListener("visibilitychange", onVis);
     window.addEventListener("blur", onBlur);
     window.addEventListener("beforeunload", onUnload);
@@ -165,6 +179,7 @@ export default function TakeIcTest() {
     document.addEventListener("copy", block);
     document.addEventListener("contextmenu", block);
     return () => {
+      window.removeEventListener("pagehide", onHide);
       document.removeEventListener("visibilitychange", onVis);
       document.removeEventListener("fullscreenchange", onFs);
       window.removeEventListener("blur", onBlur);

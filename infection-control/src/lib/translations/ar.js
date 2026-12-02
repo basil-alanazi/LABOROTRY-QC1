@@ -1301,4 +1301,7 @@ export const ar = {
   "Print forms": "طباعة النماذج",
   "Clear selection": "إلغاء التحديد",
   "Carried over from": "منقولة من",
+  "Delete this test result?": "حذف نتيجة الاختبار هذه؟",
+  "Result deleted — the employee can take the test again": "تم حذف النتيجة — الموظف يقدر يختبر مرة ثانية",
+  "Delete result": "حذف النتيجة",
 };
