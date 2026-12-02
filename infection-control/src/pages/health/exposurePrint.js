@@ -48,17 +48,26 @@ ${meds.length ? meds.map((p) => `<tr><td>${esc(p.drug)}</td><td>${esc(p.dose)}</
 ${visits.map((f) => `<tr><td>${esc(d(f.date))}</td><td>${esc(f.result)}</td><td>${esc(f.note)}</td></tr>`).join("")}
 <tr><td>&nbsp;</td><td></td><td></td></tr><tr><td>&nbsp;</td><td></td><td></td></tr></table>
 ${r.notes ? `<p><b>Notes:</b> ${esc(r.notes)}</p>` : ""}
+${
+  r.refused
+    ? `<div class="sec" style="color:#b91c1c">Refusal</div>
+<table class="grid"><tr><td>Refused</td><td>${esc(r.refusal_what)}</td></tr><tr><td>Reason</td><td>${esc(r.refusal_reason)}</td></tr>
+<tr><td>Witness</td><td>${esc(r.refusal_witness)}</td></tr><tr><td>Date</td><td>${esc(d(r.refused_at))}</td></tr></table>
+<p>I was informed about my exposure, the risks, and the recommended medicine / follow-up, and I refuse it of my own will. I take responsibility for this decision.</p>
+${r.refusal_signature_path ? `<p><b>Employee signature:</b><br><img src="${location.origin}/files/employee-health-attachments/${r.refusal_signature_path.split("/").map(encodeURIComponent).join("/")}" style="height:70px;border:1px solid #ccc"></p>` : ""}`
+    : ""
+}
 <div class="sig"><div>Employee signature</div><div>Employee Health physician</div><div>Infection Control</div></div>
 </div>`;
 }
 
 function listPage(rows, empById, title) {
   return `<div class="page">${header(title)}
-<table><tr><th>#</th><th>Employee</th><th>Emp No</th><th>Department</th><th>Disease</th><th>Status</th><th>Exposure date</th><th>Type</th><th>Medicine</th><th>Next follow-up</th><th>Outcome</th></tr>
+<table><tr><th>#</th><th>Employee</th><th>Emp No</th><th>Department</th><th>Disease</th><th>Status</th><th>Exposure date</th><th>Type</th><th>Medicine</th><th>Next follow-up</th><th>Outcome</th><th>Refused</th></tr>
 ${rows
   .map((r, i) => {
     const e = empById[r.employee_id];
-    return `<tr><td>${i + 1}</td><td>${esc(e?.name)}</td><td>${esc(e?.employee_no)}</td><td>${esc(e?.department)}</td><td>${esc(r.disease_name)}</td><td>${esc(STATUS[r.case_status] || "")}</td><td>${esc(d(r.exposure_date))}</td><td>${esc(r.exposure_type)}</td><td>${esc((r.prophylaxis ?? []).map((p) => `${p.drug} ${p.dose || ""}`.trim()).join("; "))}</td><td>${esc(d(r.next_followup))}</td><td>${esc(OUTCOME[r.outcome] || "")}</td></tr>`;
+    return `<tr><td>${i + 1}</td><td>${esc(e?.name)}</td><td>${esc(e?.employee_no)}</td><td>${esc(e?.department)}</td><td>${esc(r.disease_name)}</td><td>${esc(STATUS[r.case_status] || "")}</td><td>${esc(d(r.exposure_date))}</td><td>${esc(r.exposure_type)}</td><td>${esc((r.prophylaxis ?? []).map((p) => `${p.drug} ${p.dose || ""}`.trim()).join("; "))}</td><td>${esc(d(r.next_followup))}</td><td>${esc(OUTCOME[r.outcome] || "")}</td><td>${r.refused ? "Yes — " + esc(r.refusal_what) : ""}</td></tr>`;
   })
   .join("")}
 </table>

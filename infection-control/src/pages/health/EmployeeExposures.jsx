@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import SignaturePad from "../../components/SignaturePad";
 import { AlertTriangle, ChevronDown, ChevronRight, FileSpreadsheet, Pencil, Pill, Plus, Printer, Trash2, X } from "lucide-react";
 import { supabase } from "../../lib/supabaseClient";
 import { useAuth } from "../../lib/auth.jsx";
@@ -43,9 +44,19 @@ const emptyForm = () => ({
   next_followup: "",
   outcome: "open",
   notes: "",
+  refused: false,
+  refusal_what: "",
+  refusal_reason: "",
+  refusal_witness: "",
+  refusal_signature_path: null,
+  refused_at: null,
 });
 
 const badge = (list, key) => list.find((x) => x.key === key) || list[0];
+
+const SIG_BUCKET = "employee-health-attachments";
+const sigUrl = (path) => (path ? supabase.storage.from(SIG_BUCKET).getPublicUrl(path).data.publicUrl : null);
+const REFUSAL_WHAT = ["Medication / prophylaxis", "Follow-up visits", "Tests / investigations", "All of the above"];
 
 export default function EmployeeExposures({ employees }) {
   const { session } = useAuth();
@@ -60,6 +71,7 @@ export default function EmployeeExposures({ employees }) {
   const [search, setSearch] = useState("");
   const [empSearch, setEmpSearch] = useState("");
   const [message, setMessage] = useState(null);
+  const sigRef = useRef(null);
   const [selected, setSelected] = useState(() => new Set());
   const [bulk, setBulk] = useState(null); // { kind: "medicine" | "followup", drug, dose, start, end, date }
   const [bulkBusy, setBulkBusy] = useState(false);
@@ -110,7 +122,7 @@ export default function EmployeeExposures({ employees }) {
   }
   function startEdit(r) {
     setEditingId(r.id);
-    setForm({ ...emptyForm(), ...r, prophylaxis: r.prophylaxis ?? [], followups: r.followups ?? [] });
+    setForm({ ...emptyForm(), ...r, prophylaxis: r.prophylaxis ?? [], followups: r.followups ?? [], refusal_reason: r.refusal_reason ?? "", refusal_witness: r.refusal_witness ?? "" });
     setEmpSearch("");
   }
 
@@ -118,7 +130,26 @@ export default function EmployeeExposures({ employees }) {
     e.preventDefault();
     if (!form.employee_id) return flash({ type: "error", text: t("Choose the employee") });
     if (!form.disease_name.trim()) return flash({ type: "error", text: t("Write or choose the disease") });
+    // Refusal: the employee signs on the screen (needed unless already signed).
+    let refusalSig = form.refused ? form.refusal_signature_path : null;
+    if (form.refused) {
+      if (!form.refusal_what) return flash({ type: "error", text: t("Choose what the employee refused") });
+      if (sigRef.current?.hasSignature()) {
+        const blob = await sigRef.current.toBlob();
+        const path = `exposure-refusals/${form.employee_id}/${Date.now()}.png`;
+        const { error: upErr } = await supabase.storage.from(SIG_BUCKET).upload(path, blob);
+        if (upErr) return flash({ type: "error", text: t("Could not save: ") + upErr.message });
+        refusalSig = path;
+      }
+      if (!refusalSig) return flash({ type: "error", text: t("The employee must sign the refusal") });
+    }
     const payload = {
+      refused: !!form.refused,
+      refusal_what: form.refused ? form.refusal_what : "",
+      refusal_reason: form.refused ? form.refusal_reason.trim() : "",
+      refusal_witness: form.refused ? form.refusal_witness.trim() : "",
+      refusal_signature_path: refusalSig,
+      refused_at: form.refused ? form.refused_at || new Date().toISOString() : null,
       employee_id: form.employee_id,
       exposure_date: form.exposure_date || null,
       disease_type_id: form.disease_type_id || null,
@@ -501,6 +532,56 @@ export default function EmployeeExposures({ employees }) {
             </Field>
           </div>
 
+          <div className={`flex flex-col gap-3 rounded-xl border p-3 ${form.refused ? "border-red-300 bg-red-50/50" : "border-slate-200"}`}>
+            <label className="flex items-center gap-2 text-sm font-semibold text-slate-700">
+              <input type="checkbox" className="accent-red-600" checked={!!form.refused} onChange={(e) => setF({ refused: e.target.checked })} />
+              {t("Employee refused (medicine / follow-up)")}
+            </label>
+            {form.refused && (
+              <>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                  <Field label={t("Refused")}>
+                    <select className="input" value={form.refusal_what} onChange={(e) => setF({ refusal_what: e.target.value })}>
+                      <option value="">{t("Select")}</option>
+                      {REFUSAL_WHAT.map((x) => (
+                        <option key={x} value={x}>
+                          {t(x)}
+                        </option>
+                      ))}
+                    </select>
+                  </Field>
+                  <Field label={t("Reason given by the employee")}>
+                    <input className="input" value={form.refusal_reason} onChange={(e) => setF({ refusal_reason: e.target.value })} />
+                  </Field>
+                  <Field label={t("Witness (staff name)")}>
+                    <input className="input" value={form.refusal_witness} onChange={(e) => setF({ refusal_witness: e.target.value })} />
+                  </Field>
+                </div>
+                <p className="rounded-lg bg-white px-3 py-2 text-xs text-slate-600">
+                  {t("I was informed about my exposure, the risks, and the recommended medicine / follow-up, and I refuse it of my own will. I take responsibility for this decision.")}
+                </p>
+                {form.refusal_signature_path ? (
+                  <div className="flex items-center gap-3">
+                    <img src={sigUrl(form.refusal_signature_path)} alt="" className="h-20 rounded border border-slate-200 bg-white" />
+                    <button type="button" onClick={() => setF({ refusal_signature_path: null })} className="text-xs text-red-600 hover:underline">
+                      {t("Sign again")}
+                    </button>
+                  </div>
+                ) : (
+                  <div className="flex flex-col gap-1">
+                    <div className="flex items-center">
+                      <span className="text-xs font-semibold text-slate-600">{t("Employee signature")}</span>
+                      <button type="button" onClick={() => sigRef.current?.clear()} className="ms-auto text-xs text-slate-400 hover:text-red-500">
+                        {t("Clear")}
+                      </button>
+                    </div>
+                    <SignaturePad ref={sigRef} />
+                  </div>
+                )}
+              </>
+            )}
+          </div>
+
           <button type="submit" className="self-start rounded-lg bg-teal-600 px-6 py-2 text-sm font-semibold text-white hover:bg-teal-700">
             {t("Save")}
           </button>
@@ -547,7 +628,10 @@ export default function EmployeeExposures({ employees }) {
                         #{e?.employee_no} · {e?.department}
                       </p>
                     </td>
-                    <td className="px-3 py-2">{r.disease_name}</td>
+                    <td className="px-3 py-2">
+                      {r.disease_name}
+                      {r.refused && <span className="ms-1 rounded-full bg-red-600 px-2 py-0.5 text-[10px] font-bold text-white">{t("Refused")}</span>}
+                    </td>
                     <td className="px-3 py-2">
                       <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${cs.cls}`}>{t(cs.label)}</span>
                     </td>
@@ -621,6 +705,17 @@ export default function EmployeeExposures({ employees }) {
                           <p className="mt-1">
                             <b>{t("Notes")}:</b> {r.notes}
                           </p>
+                        )}
+                        {r.refused && (
+                          <div className="mt-2 flex flex-wrap items-center gap-3 rounded-lg border border-red-200 bg-red-50 p-2 text-red-800">
+                            <span>
+                              <b>{t("Refused")}:</b> {t(r.refusal_what)}
+                              {r.refusal_reason && ` — ${r.refusal_reason}`}
+                              {r.refusal_witness && ` · ${t("Witness (staff name)")}: ${r.refusal_witness}`}
+                              {r.refused_at && ` · ${fmtDate(r.refused_at)}`}
+                            </span>
+                            {r.refusal_signature_path && <img src={sigUrl(r.refusal_signature_path)} alt="" className="h-12 rounded border border-red-200 bg-white" />}
+                          </div>
                         )}
                         <p className="mt-1 text-slate-400">
                           {t("Recorded by")}: {r.done_by}
