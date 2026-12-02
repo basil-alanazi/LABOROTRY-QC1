@@ -650,7 +650,8 @@ CREATE TABLE IF NOT EXISTS "ipc_calendar_tasks" (
   "created_by" TEXT,
   "created_at" TEXT,
   "attachments" TEXT DEFAULT '[]',
-  "is_public" INTEGER DEFAULT 0
+  "is_public" INTEGER DEFAULT 0,
+  "carried_from" TEXT
 );
 CREATE INDEX IF NOT EXISTS "ipc_calendar_tasks_task_date_idx" ON "ipc_calendar_tasks" ("task_date");
 CREATE INDEX IF NOT EXISTS "ipc_calendar_tasks_created_by_idx" ON "ipc_calendar_tasks" ("created_by");

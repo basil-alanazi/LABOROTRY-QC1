@@ -16,6 +16,11 @@ function attachmentUrl(path) {
   return supabase.storage.from(IPC_CALENDAR_BUCKET).getPublicUrl(path).data.publicUrl;
 }
 
+function fmtShort(key) {
+  const [y, m, d] = String(key).split("-");
+  return `${d}/${m}/${y}`;
+}
+
 function dateKey(d) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
@@ -64,13 +69,17 @@ export default function IpcCalendar() {
     [tasks, session?.username, isAdmin]
   );
 
+  // A task not ticked off by the end of its day moves on to today (shown with
+  // the day it was first planned for) until someone closes it.
+  const todayKey = dateKey(today);
   const tasksByDate = useMemo(() => {
     const map = {};
     for (const t of visibleTasks) {
-      (map[t.task_date] ??= []).push(t);
+      const carried = !t.done && t.task_date < todayKey;
+      (map[carried ? todayKey : t.task_date] ??= []).push(carried ? { ...t, _carriedFrom: t.task_date } : t);
     }
     return map;
-  }, [visibleTasks]);
+  }, [visibleTasks, todayKey]);
 
   const selectedKey = dateKey(selected);
   const selectedTasks = tasksByDate[selectedKey] ?? [];
@@ -135,8 +144,10 @@ export default function IpcCalendar() {
   }
 
   async function toggleDone(t) {
-    setTasks((prev) => prev.map((x) => (x.id === t.id ? { ...x, done: !x.done } : x)));
-    await supabase.from("ipc_calendar_tasks").update({ done: !t.done }).eq("id", t.id);
+    // Closing a carried-over task files it under the day it was actually done.
+    const patch = t._carriedFrom && !t.done ? { done: true, task_date: todayKey, carried_from: t.task_date } : { done: !t.done };
+    setTasks((prev) => prev.map((x) => (x.id === t.id ? { ...x, ...patch } : x)));
+    await supabase.from("ipc_calendar_tasks").update(patch).eq("id", t.id);
   }
 
   async function removeTask(t) {
@@ -258,6 +269,11 @@ export default function IpcCalendar() {
                 <div className="min-w-0 flex-1">
                   <p className={task.done ? "break-words text-slate-400 line-through" : "break-words text-slate-700"}>{task.label}</p>
                   <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                    {(task._carriedFrom || task.carried_from) && (
+                      <span className="rounded-full bg-red-50 px-2 py-0.5 text-[10px] font-medium text-red-700">
+                        {t("Carried over from")} {fmtShort(task._carriedFrom || task.carried_from)}
+                      </span>
+                    )}
                     {task.is_private && (
                       <span className="flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-medium text-slate-500">
                         <Lock className="h-2.5 w-2.5" />

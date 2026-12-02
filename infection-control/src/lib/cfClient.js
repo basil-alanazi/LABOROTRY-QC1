@@ -241,6 +241,7 @@ export function createCloudflareClient() {
       },
       logout() {
         setToken(null);
+        fetch("/api/auth/logout", { method: "POST", keepalive: true }).catch(() => {});
       },
       // IC knowledge test (runs on the server; see cloudflare/worker/ictest.js)
       icTest(name, body) {

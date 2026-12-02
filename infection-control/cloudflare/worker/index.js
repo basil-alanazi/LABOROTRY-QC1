@@ -34,9 +34,31 @@ const on = (v) => v === 1 || v === true || v === "1";
 
 // A token is only good while its account is still active, so disabling a
 // user (or removing them) locks them out at once instead of after 30 days.
-async function getSession(request, env) {
+function withCookie(res, token) {
+  if (token) res.headers.append("set-cookie", fileCookie(token));
+  return res;
+}
+
+function bearerToken(request) {
   const h = request.headers.get("authorization") || "";
-  const token = h.startsWith("Bearer ") ? h.slice(7) : null;
+  return h.startsWith("Bearer ") ? h.slice(7) : null;
+}
+
+// Uploaded files open only for signed-in accounts. <img>/<a> links can't send
+// the Authorization header, so the session token also lives in an HttpOnly
+// cookie scoped to /files (page scripts can't read it).
+const FILE_COOKIE = "ic_files";
+function cookieToken(request) {
+  const m = (request.headers.get("cookie") || "").match(/(?:^|;\s*)ic_files=([^;]+)/);
+  return m ? m[1] : null;
+}
+function fileCookie(token) {
+  return token
+    ? `${FILE_COOKIE}=${token}; Path=/files; HttpOnly; Secure; SameSite=Lax; Max-Age=${7 * 86400}`
+    : `${FILE_COOKIE}=; Path=/files; HttpOnly; Secure; SameSite=Lax; Max-Age=0`;
+}
+
+async function getSession(request, env, token = bearerToken(request)) {
   if (!token) return null;
   const claims = await verifyToken(token, env.SESSION_SECRET);
   if (!claims) return null;
@@ -134,7 +156,9 @@ async function handleLogin(request, env) {
   const fresh = await env.DB.prepare(`SELECT password_hash FROM users WHERE id = ?`).bind(row.id).first();
   const user = decodeRow("users", row);
   const token = await signToken({ uid: user.id, role: user.role, u: user.username, pv: passwordFingerprint(fresh?.password_hash) }, env.SESSION_SECRET);
-  return json({ data: { user: publicUser(user), token }, error: null });
+  const res = json({ data: { user: publicUser(user), token }, error: null });
+  res.headers.append("set-cookie", fileCookie(token));
+  return res;
 }
 
 async function handleMe(session, env) {
@@ -204,13 +228,13 @@ async function handleDb(request, env, session) {
         "PGRST116"
       );
     }
-    return json({ data: rows[0], error: null, ...(newToken && { token: newToken }) });
+    return withCookie(json({ data: rows[0], error: null, ...(newToken && { token: newToken }) }), newToken);
   }
   if (q.maybeSingle) {
     if (rows.length > 1) throw new ApiError("Multiple rows returned", "PGRST116");
-    return json({ data: rows[0] ?? null, error: null, ...(newToken && { token: newToken }) });
+    return withCookie(json({ data: rows[0] ?? null, error: null, ...(newToken && { token: newToken }) }), newToken);
   }
-  return json({ data: rows, error: null, ...(newToken && { token: newToken }) });
+  return withCookie(json({ data: rows, error: null, ...(newToken && { token: newToken }) }), newToken);
 }
 
 // --- HAI surveillance accounts limited to one area ----------------------
@@ -409,12 +433,23 @@ async function handleRemove(request, env, session) {
 async function handleFile(request, env, url) {
   const loc = splitStoragePath(url.pathname, "/files/");
   if (!loc) return new Response("Not found", { status: 404 });
+  const session = env.SESSION_SECRET ? await getSession(request, env, cookieToken(request)) : null;
+  if (!session) {
+    const html = (request.headers.get("accept") || "").includes("text/html");
+    return html
+      ? Response.redirect(new URL("/login", url).toString(), 302)
+      : new Response("Sign in to open this file", { status: 401, headers: { "cache-control": "no-store" } });
+  }
+  // Employee health files: only Owner/IC and employee-health accounts.
+  if (loc.bucket === "employee-health-attachments" && !["owner", "ic"].includes(session.role) && !session.empHealth) {
+    return new Response("Not allowed", { status: 403, headers: { "cache-control": "no-store" } });
+  }
   const obj = await env.FILES.get(loc.key);
   if (!obj) return new Response("Not found", { status: 404 });
   const headers = new Headers();
   obj.writeHttpMetadata(headers);
   headers.set("etag", obj.httpEtag);
-  headers.set("cache-control", "public, max-age=3600");
+  headers.set("cache-control", "private, no-cache"); // re-checked with the server every time (etag), so signing out closes files at once
   headers.set("x-content-type-options", "nosniff");
   // Uploaded files are served from the site's own address, so anything a
   // browser would run as a page (HTML, SVG, XML, scripts) is only ever
@@ -495,8 +530,23 @@ export default {
       const session = await getSession(request, env);
 
       if (pathname === "/api/auth/login" && request.method === "POST") return await handleLogin(request, env);
+      if (pathname === "/api/auth/logout" && request.method === "POST") {
+        const res = json({ data: { ok: true }, error: null });
+        res.headers.append("set-cookie", fileCookie(null));
+        return res;
+      }
       if (pathname === "/api/auth/me" && request.method === "GET") return await handleMe(session, env);
-      if (pathname === "/api/db" && request.method === "POST") return await handleDb(request, env, session);
+      if (pathname === "/api/db" && request.method === "POST") {
+        const res = await handleDb(request, env, session);
+        // Accounts signed in before files needed a cookie get one on their next request.
+        const tok = bearerToken(request);
+        if (session && tok && cookieToken(request) !== tok && !res.headers.has("set-cookie")) {
+          const out = new Response(res.body, res);
+          out.headers.append("set-cookie", fileCookie(tok));
+          return out;
+        }
+        return res;
+      }
       if (pathname.startsWith("/api/storage/") && request.method === "PUT") return await handleUpload(request, env, session, url);
       if (pathname === "/api/storage-remove" && request.method === "POST") return await handleRemove(request, env, session);
       if (pathname.startsWith("/api/ic-test/")) return json({ data: await handleIcTest(request, env, pathname.slice(13)), error: null });
