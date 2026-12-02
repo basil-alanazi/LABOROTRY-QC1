@@ -7,6 +7,7 @@ import { downloadExcel } from "../../lib/exportExcel";
 import { downloadPdf } from "../../lib/exportPdf";
 import { fetchAllRows } from "../../lib/fetchAll";
 import { fmtDate } from "../../lib/dates";
+import DateInput from "../../components/DateInput.jsx";
 
 const HH_ATTACHMENTS_BUCKET = "hh-attachments";
 
@@ -397,7 +398,7 @@ export default function HandHygiene() {
         <h2 className="text-sm font-semibold text-slate-700">{t("New Observation")}</h2>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <Field label={t("Date")}>
-            <input type="date" className="input" value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} required />
+            <DateInput className="input" value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} required />
           </Field>
           <Field label={t("Department / Ward")}>
             <select className="input" value={form.department} onChange={(e) => setForm({ ...form, department: e.target.value })} required>

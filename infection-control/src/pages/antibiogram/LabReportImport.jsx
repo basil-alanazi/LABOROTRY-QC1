@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import { useLanguage } from "../../lib/i18n.jsx";
+import DateInput from "../../components/DateInput.jsx";
 
 const SPECIMENS = ["urine", "blood", "pus", "urethral", "sputum", "csf", "stool", "other"];
 const LOCATIONS = ["unknown", "inpatient", "icu", "outpatient", "er"];
@@ -129,7 +130,7 @@ export default function LabReportImport({ frameRef }) {
                           <td className="p-2"><input type="checkbox" checked={r.include} disabled={!!r.duplicate} onChange={(e) => update(r.key, { include: e.target.checked })} /></td>
                           <td className="p-2 font-mono text-xs">{r.isolate.mrn || "—"}<div className="text-[11px] text-slate-400">{r.isolate.orderId}</div></td>
                           <td className="p-2 whitespace-nowrap">
-                            <input type="date" value={r.isolate.collectedAt} onChange={(e) => update(r.key, { isolate: { collectedAt: e.target.value } })} className="rounded border border-slate-200 px-1 py-0.5 text-xs" />
+                            <DateInput value={r.isolate.collectedAt} onChange={(e) => update(r.key, { isolate: { collectedAt: e.target.value } })} className="rounded border border-slate-200 px-1 py-0.5 text-xs" />
                           </td>
                           <td className="p-2">
                             <select value={r.isolate.specimen} onChange={(e) => update(r.key, { isolate: { specimen: e.target.value } })} className="rounded border border-slate-200 px-1 py-0.5 text-xs">

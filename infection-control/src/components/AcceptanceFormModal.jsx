@@ -5,6 +5,7 @@ import { useAuth } from "../lib/auth.jsx";
 import { useLanguage } from "../lib/i18n.jsx";
 import rabiaLogo from "../assets/rabia-logo.jpg";
 import PrintPortal from "./PrintPortal";
+import DateInput from "./DateInput.jsx";
 
 const ACCEPTANCE_BUCKET = "employee-health-attachments";
 const todayStr = () => new Date().toISOString().slice(0, 10);
@@ -178,7 +179,7 @@ export default function AcceptanceFormModal({ emp, item, batchNo: initialBatchNo
             </label>
             <label className="flex flex-col gap-1 text-xs text-slate-500">
               {t("Date")}
-              <input type="date" className="input" value={dateGiven} onChange={(e) => setDateGiven(e.target.value)} />
+              <DateInput className="input" value={dateGiven} onChange={(e) => setDateGiven(e.target.value)} />
             </label>
           </div>
 

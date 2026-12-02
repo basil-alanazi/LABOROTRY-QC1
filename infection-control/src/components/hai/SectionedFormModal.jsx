@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useLanguage } from "../../lib/i18n.jsx";
+import DateInput from "../DateInput.jsx";
 
 const SENSITIVITY_OPTIONS = ["", "S", "I", "R", "NT"];
 
@@ -151,8 +152,7 @@ export default function SectionedFormModal({ config, record, onSave, onCancel })
                       <span className="text-slate-700">{t(item.label)}</span>
                       <div className="flex shrink-0 items-center gap-2">
                         {section.withDate && (
-                          <input
-                            type="date"
+                          <DateInput
                             className="input-cell w-32"
                             value={form.sections[sIdx].checklist[item.key]?.date ?? ""}
                             onChange={(e) => setChecklistDate(sIdx, item.key, e.target.value)}

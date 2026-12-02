@@ -6,6 +6,7 @@ import { useLanguage } from "../../lib/i18n.jsx";
 import { fetchAllRows } from "../../lib/fetchAll";
 import { fmtDate } from "../../lib/dates";
 import rabiaLogo from "../../assets/rabia-logo.jpg";
+import DateInput from "../../components/DateInput.jsx";
 
 // Material requests (the hospital's "طلب مواد / Material Request" form) for
 // the departments the IC team runs. Staff fill in the items; the saved
@@ -196,7 +197,7 @@ export default function MaterialRequests() {
                 <tr>
                   <td className="w-[12%] border border-slate-900 bg-slate-200 px-2 py-1.5 text-center font-bold">Date :</td>
                   <td className="w-[18%] border border-slate-900 px-1 text-center">
-                    <input type="date" className="w-full border-none bg-transparent text-center text-[12px]" value={editing.request_date} onChange={(e) => setEditing({ ...editing, request_date: e.target.value })} />
+                    <DateInput className="w-full border-none bg-transparent text-center text-[12px]" value={editing.request_date} onChange={(e) => setEditing({ ...editing, request_date: e.target.value })} />
                   </td>
                   <td className="w-[36%] border border-slate-900 px-2 text-center">
                     Request No.:{" "}

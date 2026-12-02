@@ -6,6 +6,7 @@ import { useLanguage } from "../lib/i18n.jsx";
 import { fetchAllRows } from "../lib/fetchAll";
 import { downloadExcel } from "../lib/exportExcel";
 import { fmtDate } from "../lib/dates";
+import DateInput from "../components/DateInput.jsx";
 
 const BUCKET = "tracker-attachments";
 const todayStr = () => new Date().toISOString().slice(0, 10);
@@ -148,7 +149,7 @@ export default function Memos() {
         </label>
         <label className="flex flex-col gap-1 text-xs">
           <span className="font-medium text-slate-600">{t("Date")}</span>
-          <input type="date" className="input" value={form.memo_date} onChange={(e) => setForm({ ...form, memo_date: e.target.value })} />
+          <DateInput className="input" value={form.memo_date} onChange={(e) => setForm({ ...form, memo_date: e.target.value })} />
         </label>
         <label className="flex flex-col gap-1 text-xs">
           <span className="font-medium text-slate-600">{t("Attachment")}</span>
@@ -197,7 +198,7 @@ export default function Memos() {
                   />
                 </td>
                 <td className="px-3 py-2">
-                  <input type="date" className="input-cell w-36" title={fmtDate(r.memo_date)} value={r.memo_date || ""} onChange={(e) => save(r, { memo_date: e.target.value || null })} />
+                  <DateInput className="input-cell w-36" title={fmtDate(r.memo_date)} value={r.memo_date || ""} onChange={(e) => save(r, { memo_date: e.target.value || null })} />
                 </td>
                 <td className="px-3 py-2 text-xs">
                   <div className="flex flex-col gap-1">

@@ -9,6 +9,7 @@ import { fetchAllRows } from "../../lib/fetchAll";
 import { fmtDate } from "../../lib/dates";
 import ChecklistRound, { useChecklistRounds } from "./ChecklistRound.jsx";
 import RoundCompliance from "./RoundCompliance.jsx";
+import DateInput from "../../components/DateInput.jsx";
 
 const IC_ROUND_ATTACHMENTS_BUCKET = "ic-round-attachments";
 
@@ -254,10 +255,9 @@ function FindingsView() {
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           <Field label={t("Date")}>
             {isAdmin ? (
-              <input type="date" className="input" value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} required />
+              <DateInput className="input" value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} required />
             ) : (
-              <input
-                type="date"
+              <DateInput
                 className="input bg-slate-50 text-slate-500"
                 value={todayStr()}
                 disabled
@@ -333,7 +333,7 @@ function FindingsView() {
                 )}
               </Field>
               <Field label={t("Date of Discussion")}>
-                <input type="date" className="input" value={form.date_of_discussion} onChange={(e) => setForm({ ...form, date_of_discussion: e.target.value })} />
+                <DateInput className="input" value={form.date_of_discussion} onChange={(e) => setForm({ ...form, date_of_discussion: e.target.value })} />
               </Field>
             </div>
             <Field label={t("Corrective Action")}>
@@ -474,8 +474,7 @@ function RoundRow({ r, canEdit, onDelete, onToggleStatus, onAddAttachment, onRem
             <div className="mb-3 flex flex-wrap items-center gap-3 text-xs text-slate-500">
               <label className="flex items-center gap-1.5">
                 {t("Date of discussion:")}
-                <input
-                  type="date"
+                <DateInput
                   className="input-cell w-32 disabled:bg-slate-50 disabled:text-slate-600"
                   value={r.date_of_discussion || ""}
                   onChange={(e) => onFieldChange({ date_of_discussion: e.target.value })}

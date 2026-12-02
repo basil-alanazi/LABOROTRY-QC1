@@ -7,6 +7,7 @@ import { useLanguage } from "../../lib/i18n.jsx";
 import { fetchAllRows } from "../../lib/fetchAll";
 import { downloadExcel } from "../../lib/exportExcel";
 import { fmtDate } from "../../lib/dates";
+import DateInput from "../../components/DateInput.jsx";
 
 const BUCKET = "tracker-attachments";
 const todayStr = () => new Date().toISOString().slice(0, 10);
@@ -186,7 +187,7 @@ export default function Lectures() {
         </label>
         <label className="flex flex-col gap-1 text-xs">
           <span className="font-medium text-slate-600">{t("Date")}</span>
-          <input type="date" className="input" value={form.lecture_date} onChange={(e) => setForm({ ...form, lecture_date: e.target.value })} />
+          <DateInput className="input" value={form.lecture_date} onChange={(e) => setForm({ ...form, lecture_date: e.target.value })} />
         </label>
         <label className="flex flex-col gap-1 text-xs">
           <span className="font-medium text-slate-600">{t("Location")}</span>
@@ -233,7 +234,7 @@ export default function Lectures() {
                     onBlur={(e) => e.target.value.trim() && save(r, { title: e.target.value.trim() })}
                   />
                   <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
-                    <input type="date" className="input-cell w-36" value={r.lecture_date || ""} onChange={(e) => save(r, { lecture_date: e.target.value || null })} />
+                    <DateInput className="input-cell w-36" value={r.lecture_date || ""} onChange={(e) => save(r, { lecture_date: e.target.value || null })} />
                     <input className="input-cell w-40" placeholder={t("Presenter")} value={r.presenter || ""} onChange={(e) => patchLocal(r.id, { presenter: e.target.value })} onBlur={(e) => save(r, { presenter: e.target.value.trim() })} />
                     <input className="input-cell w-36" placeholder={t("Location")} value={r.location || ""} onChange={(e) => patchLocal(r.id, { location: e.target.value })} onBlur={(e) => save(r, { location: e.target.value.trim() })} />
                     <input className="input-cell w-36" placeholder={t("Target staff")} value={r.audience || ""} onChange={(e) => patchLocal(r.id, { audience: e.target.value })} onBlur={(e) => save(r, { audience: e.target.value.trim() })} />

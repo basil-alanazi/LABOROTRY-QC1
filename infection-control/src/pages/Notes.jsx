@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { fmtDate } from "../lib/dates";
 import { ArrowLeft, Bold, FileText, Italic, List, ListOrdered, Plus, Printer, Table2, Trash2, Underline, Undo2 } from "lucide-react";
 import { supabase } from "../lib/supabaseClient";
 import { useAuth } from "../lib/auth.jsx";
@@ -141,7 +142,7 @@ export default function Notes() {
                 className={`flex w-full flex-col gap-0.5 border-b border-slate-50 px-3 py-2.5 text-left hover:bg-slate-50 ${activeId === n.id ? "bg-teal-50" : ""}`}
               >
                 <span className="truncate text-sm font-medium text-slate-800">{n.title || t("Untitled Note")}</span>
-                <span className="text-xs text-slate-400">{new Date(n.updated_at || n.created_at).toLocaleString()}</span>
+                <span className="text-xs text-slate-400">{fmtDate(n.updated_at || n.created_at)} {new Date(n.updated_at || n.created_at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}</span>
               </button>
             ))}
           </div>

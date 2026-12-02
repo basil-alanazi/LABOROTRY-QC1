@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { useLanguage } from "../../lib/i18n.jsx";
+import DateInput from "../DateInput.jsx";
 
 const todayStr = () => new Date().toISOString().slice(0, 10);
 
@@ -173,7 +174,7 @@ export default function CareBundleFormModal({ config, record, onSave, onCancel }
                 {form.daily_rows.map((row, i) => (
                   <tr key={i} className="border-t border-slate-100">
                     <td className="border-r border-slate-100 px-1 py-1">
-                      <input type="date" className="input-cell w-32" value={row.date ?? ""} onChange={(e) => updateDailyRow(i, { date: e.target.value })} />
+                      <DateInput className="input-cell w-32" value={row.date ?? ""} onChange={(e) => updateDailyRow(i, { date: e.target.value })} />
                     </td>
                     {config.shifts && (
                       <td className="border-r border-slate-100 px-1 py-1">

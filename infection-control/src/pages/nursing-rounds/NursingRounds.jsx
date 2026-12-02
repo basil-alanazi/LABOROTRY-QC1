@@ -7,6 +7,7 @@ import { downloadExcel } from "../../lib/exportExcel";
 import { downloadPdf } from "../../lib/exportPdf";
 import { fetchAllRows } from "../../lib/fetchAll";
 import { fmtDate } from "../../lib/dates";
+import DateInput from "../../components/DateInput.jsx";
 
 const NURSING_ROUND_ATTACHMENTS_BUCKET = "nursing-round-attachments";
 
@@ -221,10 +222,9 @@ export default function NursingRounds() {
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           <Field label={t("Date")}>
             {isAdmin ? (
-              <input type="date" className="input" value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} required />
+              <DateInput className="input" value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} required />
             ) : (
-              <input
-                type="date"
+              <DateInput
                 className="input bg-slate-50 text-slate-500"
                 value={todayStr()}
                 disabled
@@ -300,7 +300,7 @@ export default function NursingRounds() {
                 )}
               </Field>
               <Field label={t("Date of Discussion")}>
-                <input type="date" className="input" value={form.date_of_discussion} onChange={(e) => setForm({ ...form, date_of_discussion: e.target.value })} />
+                <DateInput className="input" value={form.date_of_discussion} onChange={(e) => setForm({ ...form, date_of_discussion: e.target.value })} />
               </Field>
             </div>
             <Field label={t("Corrective Action")}>
@@ -442,8 +442,7 @@ function RoundRow({ r, canEdit, canToggleStatus, onDelete, onToggleStatus, onAdd
             <div className="mb-3 flex flex-wrap items-center gap-3 text-xs text-slate-500">
               <label className="flex items-center gap-1.5">
                 {t("Date of discussion:")}
-                <input
-                  type="date"
+                <DateInput
                   className="input-cell w-32 disabled:bg-slate-50 disabled:text-slate-600"
                   value={r.date_of_discussion || ""}
                   onChange={(e) => onFieldChange({ date_of_discussion: e.target.value })}

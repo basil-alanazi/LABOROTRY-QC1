@@ -4,6 +4,7 @@ import { supabase } from "../../lib/supabaseClient";
 import { useLanguage } from "../../lib/i18n.jsx";
 import { fetchAllRows } from "../../lib/fetchAll";
 import { downloadExcel } from "../../lib/exportExcel";
+import DateInput from "../../components/DateInput.jsx";
 
 const BUCKET = "tracker-attachments";
 // The reminder appears this many days before the next due date.
@@ -146,11 +147,11 @@ export default function IpcTrackerPanel({ session }) {
         </label>
         <label className="flex flex-col gap-1 text-xs">
           <span className="font-medium text-slate-600">{t("Done On")}</span>
-          <input type="date" className="input" value={form.done_on} onChange={(e) => setForm({ ...form, done_on: e.target.value })} />
+          <DateInput className="input" value={form.done_on} onChange={(e) => setForm({ ...form, done_on: e.target.value })} />
         </label>
         <label className="flex flex-col gap-1 text-xs">
           <span className="font-medium text-slate-600">{t("Next Due")}</span>
-          <input type="date" className="input" value={form.next_due} onChange={(e) => setForm({ ...form, next_due: e.target.value })} />
+          <DateInput className="input" value={form.next_due} onChange={(e) => setForm({ ...form, next_due: e.target.value })} />
         </label>
         <label className="flex flex-col gap-1 text-xs">
           <span className="font-medium text-slate-600">{t("Link")}</span>
@@ -213,10 +214,10 @@ export default function IpcTrackerPanel({ session }) {
                     />
                   </td>
                   <td className="px-3 py-2">
-                    <input type="date" className="input-cell w-36" value={r.done_on || ""} onChange={(e) => save(r, { done_on: e.target.value || null })} />
+                    <DateInput className="input-cell w-36" value={r.done_on || ""} onChange={(e) => save(r, { done_on: e.target.value || null })} />
                   </td>
                   <td className="px-3 py-2">
-                    <input type="date" className="input-cell w-36" value={r.due_date || ""} onChange={(e) => save(r, { due_date: e.target.value || null })} />
+                    <DateInput className="input-cell w-36" value={r.due_date || ""} onChange={(e) => save(r, { due_date: e.target.value || null })} />
                   </td>
                   <td className="px-3 py-2">
                     {rem ? <span className={`inline-block rounded-full px-2 py-0.5 text-xs font-medium ${rem.cls}`}>{rem.label}</span> : <span className="text-xs text-slate-300">—</span>}

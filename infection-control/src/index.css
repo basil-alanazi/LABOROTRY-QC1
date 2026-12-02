@@ -120,3 +120,32 @@ body {
     font-size: 16px;
   }
 }
+
+/* Date boxes always read DD/MM/YYYY (components/DateInput.jsx): the browser's
+   own date text follows the computer's language settings, so it is hidden and
+   the formatted date is drawn in its place. */
+input.date-dmy::-webkit-datetime-edit {
+  display: none;
+}
+input.date-dmy {
+  position: relative;
+  padding-inline-end: 1.9rem;
+}
+input.date-dmy::before {
+  content: attr(data-date);
+  white-space: nowrap;
+}
+input.date-dmy::-webkit-calendar-picker-indicator {
+  position: absolute;
+  inset-inline-end: 0.45rem;
+  top: 50%;
+  transform: translateY(-50%);
+  margin: 0;
+  cursor: pointer;
+}
+input.date-dmy[data-empty]::before {
+  color: #94a3b8;
+}
+input.date-dmy:disabled::before {
+  opacity: 0.7;
+}
