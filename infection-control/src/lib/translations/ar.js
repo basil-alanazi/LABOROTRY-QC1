@@ -1300,4 +1300,5 @@ export const ar = {
   "Set next follow-up": "تحديد المتابعة القادمة",
   "Print forms": "طباعة النماذج",
   "Clear selection": "إلغاء التحديد",
+  "Carried over from": "منقولة من",
 };
