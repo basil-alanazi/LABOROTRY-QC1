@@ -7,6 +7,7 @@ import { useLanguage } from "../../lib/i18n.jsx";
 import { fmtDate } from "../../lib/dates";
 import { downloadExcel } from "../../lib/exportExcel";
 import { printExposureForms, printExposureList } from "./exposurePrint.js";
+import { DISEASES } from "../../lib/diseaseList.js";
 import DateInput from "../../components/DateInput.jsx";
 
 // Employees exposed to a communicable disease: the disease, whether the
@@ -396,26 +397,15 @@ export default function EmployeeExposures({ employees }) {
             <Field label={t("Exposure date")}>
               <DateInput className="input" value={form.exposure_date || ""} onChange={(e) => setF({ exposure_date: e.target.value })} />
             </Field>
-            <Field label={t("Disease")}>
-              <select
-                className="input"
-                value={form.disease_type_id || (form.disease_name ? "__other" : "")}
-                onChange={(e) => {
-                  const d = diseases.find((x) => x.id === e.target.value);
-                  setF(d ? { disease_type_id: d.id, disease_name: d.name } : { disease_type_id: "", disease_name: e.target.value === "__other" ? form.disease_name : "" });
+            <Field as="div" label={t("Disease")}>
+              <DiseasePicker
+                value={form.disease_name}
+                dbDiseases={diseases}
+                onChange={(name) => {
+                  const d = diseases.find((x) => x.name.toLowerCase() === name.trim().toLowerCase());
+                  setF({ disease_name: name, disease_type_id: d ? d.id : "" });
                 }}
-              >
-                <option value="">{t("Select")}</option>
-                {diseases.map((d) => (
-                  <option key={d.id} value={d.id}>
-                    {d.name}
-                  </option>
-                ))}
-                <option value="__other">{t("Other…")}</option>
-              </select>
-              {!form.disease_type_id && (
-                <input className="input mt-1" placeholder={t("Disease name")} value={form.disease_name} onChange={(e) => setF({ disease_name: e.target.value })} />
-              )}
+              />
             </Field>
             <Field as="div" label={t("Case status")}>
               <div className="flex gap-1">
@@ -732,6 +722,62 @@ export default function EmployeeExposures({ employees }) {
         {!loading && visible.length === 0 && <p className="p-6 text-center text-sm text-slate-400">{t("No exposures recorded")}</p>}
         {loading && <p className="p-6 text-center text-sm text-slate-400">{t("Loading...")}</p>}
       </div>
+    </div>
+  );
+}
+
+// Type a few letters (English or Arabic) and matching diseases drop down at once;
+// anything not in the list can still be typed as is.
+function DiseasePicker({ value, dbDiseases, onChange }) {
+  const { t, lang } = useLanguage();
+  const [open, setOpen] = useState(false);
+  const options = useMemo(() => {
+    const seen = new Set();
+    const out = [];
+    for (const d of dbDiseases) {
+      const k = d.name.toLowerCase();
+      if (!seen.has(k)) seen.add(k), out.push({ en: d.name, ar: "" });
+    }
+    for (const [en, ar] of DISEASES) {
+      const k = en.toLowerCase();
+      if (!seen.has(k)) seen.add(k), out.push({ en, ar });
+    }
+    return out;
+  }, [dbDiseases]);
+  const q = (value || "").trim().toLowerCase();
+  const matches = (q ? options.filter((o) => o.en.toLowerCase().includes(q) || o.ar.includes(value.trim())) : options).slice(0, 12);
+  return (
+    <div className="relative">
+      <input
+        className="input w-full"
+        placeholder={t("Type to search diseases…")}
+        value={value}
+        onFocus={() => setOpen(true)}
+        onBlur={() => setTimeout(() => setOpen(false), 150)}
+        onChange={(e) => {
+          onChange(e.target.value);
+          setOpen(true);
+        }}
+      />
+      {open && matches.length > 0 && !(matches.length === 1 && matches[0].en === value) && (
+        <div className="absolute z-30 mt-1 max-h-64 w-full overflow-y-auto rounded-lg border border-slate-200 bg-white shadow-lg">
+          {matches.map((o) => (
+            <button
+              type="button"
+              key={o.en}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => {
+                onChange(o.en);
+                setOpen(false);
+              }}
+              className="flex w-full items-baseline justify-between gap-2 px-3 py-1.5 text-start text-sm hover:bg-teal-50"
+            >
+              <span>{o.en}</span>
+              {o.ar && <span className="text-xs text-slate-400">{lang === "ar" || /[\u0600-\u06FF]/.test(value) ? o.ar : ""}</span>}
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
