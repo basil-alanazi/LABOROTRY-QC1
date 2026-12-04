@@ -521,6 +521,12 @@ async function serveSite(request, env, pathname) {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    // The site lives on ipcambr.com. The old workers.dev address (printed QR
+    // codes, bookmarks) and www. forward there, keeping the path, so nothing
+    // printed needs replacing. 308 keeps the method for API calls too.
+    if (env.FORWARD_TO_NEW_DOMAIN && (url.hostname.endsWith(".workers.dev") || url.hostname === "www.ipcambr.com")) {
+      return Response.redirect(`https://ipcambr.com${url.pathname}${url.search}`, 308);
+    }
     const { pathname } = url;
     try {
       if (pathname.startsWith("/files/") && request.method === "GET") return await handleFile(request, env, url);
