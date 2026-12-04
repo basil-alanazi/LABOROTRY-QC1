@@ -26,3 +26,7 @@ bucket_name = "infection-control-files"
 
 [observability]
 enabled = true
+
+[vars]
+# The old workers.dev address forwards to ipcambr.com (see worker/index.js).
+FORWARD_TO_NEW_DOMAIN = "1"
