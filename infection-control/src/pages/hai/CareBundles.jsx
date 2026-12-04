@@ -8,6 +8,7 @@ import { BUNDLE_TYPES, getBundleConfig } from "../../components/hai/careBundleCo
 import { SECTIONED_FORMS, getSectionedFormConfig } from "../../components/hai/sectionedFormConfigs";
 import CareBundleFormModal from "../../components/hai/CareBundleFormModal";
 import SectionedFormModal from "../../components/hai/SectionedFormModal";
+import BundleCompliance from "./BundleCompliance.jsx";
 
 const ALL_TYPES = [...BUNDLE_TYPES, ...SECTIONED_FORMS];
 
@@ -20,6 +21,7 @@ export default function CareBundles() {
   const [search, setSearch] = useState("");
   const [editing, setEditing] = useState(null); // existing record, or {} for new
   const [message, setMessage] = useState(null);
+  const [version, setVersion] = useState(0);
 
   const config = getBundleConfig(bundleType);
   const sectionedConfig = getSectionedFormConfig(bundleType);
@@ -38,6 +40,7 @@ export default function CareBundles() {
     );
     setRows(data ?? []);
     setLoading(false);
+    setVersion((v) => v + 1);
   }
 
   useEffect(() => {
@@ -85,6 +88,8 @@ export default function CareBundles() {
       </div>
 
       {message && <p className={`rounded-lg px-3 py-2 text-sm ${message.type === "error" ? "bg-red-50 text-red-700" : "bg-emerald-50 text-emerald-700"}`}>{message.text}</p>}
+
+      <BundleCompliance bundleType={bundleType} onPick={setBundleType} version={version} />
 
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap rounded-lg border border-slate-200 p-0.5 text-xs">

@@ -21,6 +21,7 @@ import {
   ssiMonthly,
   sumRows,
 } from "./haiStats.js";
+import { BUNDLE_TARGET, DAILY_BUNDLES, bundleCompliance, complianceTone } from "./bundleStats.js";
 
 const C = { bar: "#2a9d8f", rate: "#c2410c", nhsn: "#6366f1", moh: "#dc2626", ok: "#16a34a" };
 const monthLabel = (mk) => MONTH_NAMES[Number(mk.slice(5, 7)) - 1];
@@ -40,13 +41,14 @@ export default function HaiReport() {
   useEffect(() => {
     (async () => {
       const all = (table, order) => fetchAllRows((from, to) => supabase.from(table).select("*").eq("deleted", false).order(order).range(from, to));
-      const [icu, ssi, hh, iso] = await Promise.all([
+      const [icu, ssi, hh, iso, cb] = await Promise.all([
         all("hai_icu_surveillance", "unit_admission_date"),
         all("hai_ssi_surveillance", "date_of_procedure"),
         all("hh_observations", "date"),
         fetchAllRows((from, to) => supabase.from("antibiogram_isolates").select("*").range(from, to)),
+        fetchAllRows((from, to) => supabase.from("hai_care_bundle_forms").select("*").eq("deleted", false).range(from, to)),
       ]);
-      setData({ icu: icu.data ?? [], ssi: ssi.data ?? [], hh: hh.data ?? [], iso: iso.data ?? [] });
+      setData({ icu: icu.data ?? [], ssi: ssi.data ?? [], hh: hh.data ?? [], iso: iso.data ?? [], cb: cb.data ?? [] });
     })();
   }, []);
 
@@ -71,6 +73,7 @@ export default function HaiReport() {
       ssiProc: ssiByProcedure(data.ssi, months),
       hhRows: hhMonthly(data.hh, months),
       mdro: mdroSummary(data.iso, months),
+      bundles: DAILY_BUNDLES.map((b) => ({ b, ...bundleCompliance(data.cb.filter((f) => f.bundle_type === b.key), b, months) })),
       untyped: data.icu.filter((p) => !adultTypes.includes(p.icu_type) && !pedTypes.includes(p.icu_type)).length,
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -114,6 +117,11 @@ export default function HaiReport() {
       devSheet("ICU VAE", r.adultRows, r.adultTotal, "VAE", BENCHMARKS.vae_icu),
       devSheet("NICU CLABSI", r.pedRows, r.pedTotal, "CLABSI", BENCHMARKS.clabsi_nicu),
       devSheet("NICU VAE", r.pedRows, r.pedTotal, "VAE", BENCHMARKS.vae_nicu),
+      {
+        name: "Care bundles",
+        headers: ["Bundle", ...months.map(monthLabel), ...(multi ? ["Total"] : [])],
+        rows: r.bundles.map((x) => [x.b.label, ...x.rows.map((m) => (m.checks ? m.pct : "")), ...(multi ? [x.total.checks ? x.total.pct : ""] : [])]),
+      },
       { name: "SSI by procedure", headers: ["Procedure", "Operations", "SSI", "Rate %"], rows: r.ssiProc.map((p) => [p.type, p.total, p.ssi, pct(p.ssi, p.total) ?? 0]) },
       { name: "MDRO", headers: ["MDRO", "Cases"], rows: r.mdro.map((m) => [m.mdro, m.total]) },
     ]);
@@ -220,6 +228,20 @@ export default function HaiReport() {
               rows={r.ssiProc.map((p) => [p.type, <Cell key="o" v={p.total} onClick={() => open(`${p.type} — ${periodName}`, p.list, "ssi")} />, <Cell key="s" v={p.ssi} red onClick={() => open(`SSI ${p.type}`, p.ssiList, "ssi")} />, pct(p.ssi, p.total) ?? 0])}
             />
             <Formula>SSI rate = No. of SSI ÷ total operations × 100</Formula>
+          </Section>
+
+          <Section title={`Care Bundle Compliance — ${periodName}`}>
+            <Table
+              head={["Bundle", ...months.map(monthLabel), ...(multi ? ["Total"] : [])]}
+              rows={r.bundles.map((x) => [
+                x.b.label,
+                ...x.rows.map((m) => <BundlePct key={m.month} p={m.pct} n={m.checks} />),
+                ...(multi ? [<BundlePct key="t" p={x.total.pct} n={x.total.checks} />] : []),
+              ])}
+            />
+            <Formula>
+              Compliance = fully compliant daily checks ÷ all daily checks × 100 (all-or-none: one missed step makes the check non-compliant). Target {BUNDLE_TARGET}%. Details per step on the IPC Care Bundles page.
+            </Formula>
           </Section>
 
           <Section title={`Hand Hygiene Compliance — ${periodName}`}>
@@ -378,6 +400,15 @@ function Cell({ v, red, onClick }) {
     <button type="button" onClick={onClick} className={`font-semibold underline decoration-dotted underline-offset-2 ${red ? "text-red-600" : "text-teal-700"}`}>
       {v}
     </button>
+  );
+}
+
+function BundlePct({ p, n }) {
+  if (!n) return <span className="text-slate-400">—</span>;
+  return (
+    <span>
+      <span className={`rounded-full px-2 py-0.5 font-semibold ${complianceTone(p)}`}>{p}%</span> <span className="text-[10px] text-slate-400">({n})</span>
+    </span>
   );
 }
 
