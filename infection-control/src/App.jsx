@@ -36,6 +36,7 @@ const QualityRounds = lazy(() => import("./pages/quality-rounds/QualityRounds.js
 const Trackers = lazy(() => import("./pages/trackers/Trackers.jsx"));
 const HaiSurveillance = lazy(() => import("./pages/hai/HaiSurveillance.jsx"));
 const MonthlyIndicators = lazy(() => import("./pages/hai/MonthlyIndicators.jsx"));
+const HaiReport = lazy(() => import("./pages/hai/HaiReport.jsx"));
 const CareBundles = lazy(() => import("./pages/hai/CareBundles.jsx"));
 
 function RouteLoading() {
@@ -241,6 +242,16 @@ export default function App() {
             <ProtectedRoute haiSurveillanceAccess>
               <Layout>
                 <HaiSurveillance />
+              </Layout>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/hai-report"
+          element={
+            <ProtectedRoute adminOnly>
+              <Layout>
+                <HaiReport />
               </Layout>
             </ProtectedRoute>
           }
