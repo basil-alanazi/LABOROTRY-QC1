@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { NavLink, useNavigate } from "react-router-dom";
 import {
+  BarChart3,
   Activity,
   CalendarDays,
   ClipboardCheck,
@@ -119,6 +120,7 @@ export default function Layout({ children }) {
       title: "Surveillance",
       items: [
         canViewHaiSurveillance && { to: "/hai-surveillance", icon: Activity, label: "HAI Surveillance", badge: overdueFollowUpCount },
+        isAdmin && { to: "/hai-report", icon: BarChart3, label: "HAI Report & Statistics" },
         canViewHaiSurveillance && !(session?.haiScope && !isAdmin) && { to: "/hai-monthly-indicators", icon: Dna, label: "Monthly IPC Indicator" },
         canViewHaiSurveillance && { to: "/hai-care-bundles", icon: ClipboardList, label: "IPC Care Bundles" },
         isAdmin && { to: "/cases", icon: ShieldAlert, label: "Suspected/Confirmed Cases" },
