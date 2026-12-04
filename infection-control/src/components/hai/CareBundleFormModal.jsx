@@ -102,7 +102,7 @@ export default function CareBundleFormModal({ config, record, onSave, onCancel }
                   <select className="input-cell" value={form.header[f.key] ?? ""} onChange={(e) => setHeader(f.key, e.target.value)}>
                     {f.options.map((o) => (
                       <option key={o} value={o}>
-                        {o || t("Select")}
+                        {o ? t(o) : t("Select")}
                       </option>
                     ))}
                   </select>
@@ -119,7 +119,11 @@ export default function CareBundleFormModal({ config, record, onSave, onCancel }
               ) : (
                 <label key={f.key} className="flex flex-col gap-1 text-xs text-slate-500">
                   {t(f.label)}
-                  <input type={f.type === "date" ? "date" : "text"} className="input-cell" value={form.header[f.key] ?? ""} onChange={(e) => setHeader(f.key, e.target.value)} />
+                  {f.type === "date" ? (
+                    <DateInput className="input-cell" value={form.header[f.key] ?? ""} onChange={(e) => setHeader(f.key, e.target.value)} />
+                  ) : (
+                    <input type="text" className="input-cell" value={form.header[f.key] ?? ""} onChange={(e) => setHeader(f.key, e.target.value)} />
+                  )}
                 </label>
               )
             )}
