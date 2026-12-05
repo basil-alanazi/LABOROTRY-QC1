@@ -65,7 +65,7 @@ async function getSession(request, env, token = bearerToken(request)) {
   const row = await env.DB.prepare(
     `SELECT role, active, can_view_employee_health, employee_health_scope, password_hash,
             can_view_hai_surveillance, can_view_ic_rounds, can_submit_ic_rounds,
-            can_view_nursing_rounds, can_submit_nursing_rounds, can_view_quality_rounds, can_submit_quality_rounds, hai_scope
+            can_view_nursing_rounds, can_submit_nursing_rounds, can_view_quality_rounds, can_submit_quality_rounds, hai_scope, department
        FROM users WHERE id = ?`
   )
     .bind(claims.uid)
@@ -76,6 +76,7 @@ async function getSession(request, env, token = bearerToken(request)) {
   return {
     ...claims,
     role: row.role,
+    department: row.department || "",
     empHealth: row.can_view_employee_health === 1 || row.can_view_employee_health === true,
     empScope: row.employee_health_scope || null,
     haiScope: (row.hai_scope || "").split(",").map((x) => x.trim()).filter(Boolean),
