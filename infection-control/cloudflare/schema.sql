@@ -1031,3 +1031,45 @@ CREATE TABLE IF NOT EXISTS "material_requests" (
 );
 CREATE INDEX IF NOT EXISTS "material_requests_request_date_idx" ON "material_requests" ("request_date");
 
+CREATE TABLE IF NOT EXISTS "ica_visits" (
+  "id" TEXT PRIMARY KEY,
+  "visit_date" TEXT,
+  "title" TEXT DEFAULT '',
+  "notes" TEXT DEFAULT '',
+  "attachments" TEXT DEFAULT '[]',
+  "created_by" TEXT,
+  "updated_by" TEXT,
+  "updated_at" TEXT,
+  "deleted" INTEGER DEFAULT 0,
+  "deleted_by" TEXT,
+  "deleted_at" TEXT,
+  "created_at" TEXT
+);
+
+CREATE TABLE IF NOT EXISTS "ica_visit_findings" (
+  "id" TEXT PRIMARY KEY,
+  "visit_id" TEXT,
+  "department" TEXT,
+  "department_ar" TEXT DEFAULT '',
+  "sort" INTEGER DEFAULT 0,
+  "code" TEXT DEFAULT '',
+  "comment_en" TEXT DEFAULT '',
+  "comment_ar" TEXT DEFAULT '',
+  "action_en" TEXT DEFAULT '',
+  "action_ar" TEXT DEFAULT '',
+  "responsible" TEXT DEFAULT '',
+  "target_date" TEXT,
+  "closed" INTEGER DEFAULT 0,
+  "closed_at" TEXT,
+  "closed_by" TEXT,
+  "evidence" TEXT DEFAULT '[]',
+  "notes" TEXT DEFAULT '',
+  "updated_by" TEXT,
+  "updated_at" TEXT,
+  "deleted" INTEGER DEFAULT 0,
+  "deleted_by" TEXT,
+  "deleted_at" TEXT,
+  "created_at" TEXT
+);
+CREATE INDEX IF NOT EXISTS "ica_visit_findings_visit_id_idx" ON "ica_visit_findings" ("visit_id");
+

@@ -33,6 +33,7 @@ const UNIQUE = {
 const INDEX = {
   cbahi_standards_tracker: [["seq"]],
   ica_standards_tracker: [["seq"]],
+  ica_visit_findings: [["visit_id"]],
   employee_nsi_followups: [["employee_id"]],
   employee_exposures: [["employee_id"]],
   employee_health_records: [["employee_id"]],

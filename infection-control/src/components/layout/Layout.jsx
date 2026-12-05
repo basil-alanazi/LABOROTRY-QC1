@@ -155,6 +155,7 @@ export default function Layout({ children }) {
         isAdmin && { to: "/lectures", icon: Presentation, label: "Lectures & Attendance" },
         isAdmin && { to: "/awards", icon: Award, label: "Certificates & Awards" },
         isAdmin && { to: "/staff-schedule", icon: CalendarClock, label: "Staff Schedule" },
+        isAdmin && { to: "/ica-visits", icon: ClipboardCheck, label: "ICA Visits" },
         (isAdmin || ["CSSD", "IPC", "LAUNDRY"].includes(String(session?.department || "").trim().toUpperCase())) && {
           to: "/material-requests",
           icon: ClipboardPen,
