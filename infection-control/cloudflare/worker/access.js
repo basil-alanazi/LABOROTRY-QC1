@@ -34,6 +34,29 @@ const ANON_READ = {
 // Infection Control team pages: only Owner/IC accounts may read or change
 // them (the public attendance page only adds a signed row, see below).
 const IC_ONLY = new Set(["lectures", "lecture_attendance", "ic_team_records", "duty_rosters", "material_requests"]);
+// Material requests: a staff account whose department is CSSD, IPC or
+// LAUNDRY may read, add and edit that department's requests only.
+const MATERIAL_DEPTS = new Set(["CSSD", "IPC", "LAUNDRY"]);
+function materialDept(session) {
+  const d = String(session?.department || "").trim().toUpperCase();
+  return MATERIAL_DEPTS.has(d) ? d : null;
+}
+function materialAllowed(q, session) {
+  const dept = materialDept(session);
+  if (!dept) return false;
+  const op = q.op || "select";
+  if (op === "select") return eqValue(q, "dept") === dept;
+  if (op === "insert") {
+    const rows = [].concat(q.payload || []);
+    return rows.length > 0 && rows.every((r) => r.dept === dept);
+  }
+  if (op === "update") {
+    const p = q.payload || {};
+    return eqValue(q, "dept") === dept && eqValue(q, "id") !== undefined && (p.dept === undefined || p.dept === dept);
+  }
+  return false;
+}
+
 const ATTENDANCE_COLS = new Set(["lecture_id", "employee_no", "employee_name", "department", "signature_path"]);
 
 // Looking an employee up by employee number without signing in (IC test
@@ -154,6 +177,11 @@ export function checkAccess(q, session) {
       if (keys.length && keys.every((k) => k === "employee_signature_path")) return;
     }
     throw new ApiError("Not signed in", "AUTH");
+  }
+
+  if (q.table === "material_requests" && !ADMIN_ROLES.has(session.role)) {
+    if (materialAllowed(q, session)) return;
+    forbid("This account can only open its own department's material requests");
   }
 
   if (IC_ONLY.has(q.table) && !ADMIN_ROLES.has(session.role)) {

@@ -65,7 +65,10 @@ td.desc{text-align:center}.total td{background:#e7e7e7;font-weight:bold;text-ali
 }
 
 export default function MaterialRequests() {
-  const { session } = useAuth();
+  const { session, isAdmin } = useAuth();
+  // Staff from CSSD / IPC / Laundry see and fill only their own department's requests.
+  const myDept = isAdmin ? null : DEPTS.find((d) => d === String(session?.department || "").trim().toUpperCase()) || "";
+  const depts = isAdmin ? DEPTS : myDept ? [myDept] : [];
   const { t } = useLanguage();
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -77,7 +80,7 @@ export default function MaterialRequests() {
   async function loadAll() {
     setLoading(true);
     const { data } = await fetchAllRows((from, to) =>
-      supabase.from("material_requests").select("*").eq("deleted", false).order("request_date", { ascending: false }).order("created_at", { ascending: false }).range(from, to)
+      (myDept ? supabase.from("material_requests").select("*").eq("dept", myDept) : supabase.from("material_requests").select("*")).eq("deleted", false).order("request_date", { ascending: false }).order("created_at", { ascending: false }).range(from, to)
     );
     setRows(data ?? []);
     setLoading(false);
@@ -94,7 +97,7 @@ export default function MaterialRequests() {
     return prefix + String(max + 1).padStart(3, "0");
   }
 
-  function newRequest(dept = "CSSD") {
+  function newRequest(dept = depts[0]) {
     setError("");
     setEditing({
       id: null,
@@ -102,8 +105,8 @@ export default function MaterialRequests() {
       request_no: nextNo(dept, todayStr()),
       request_date: todayStr(),
       items: Array.from({ length: FORM_ROWS }, emptyItem),
-      applicant_name: "",
-      emp_id: "",
+      applicant_name: isAdmin ? "" : session?.displayName || "",
+      emp_id: !isAdmin && /^\d+$/.test(session?.username || "") ? session.username : "",
       notes: "",
     });
   }
@@ -124,7 +127,7 @@ export default function MaterialRequests() {
       notes: r.notes.trim(),
     };
     const res = r.id
-      ? await supabase.from("material_requests").update({ ...payload, updated_by: session?.username, updated_at: new Date().toISOString() }).eq("id", r.id).select().single()
+      ? await supabase.from("material_requests").update({ ...payload, updated_by: session?.username, updated_at: new Date().toISOString() }).eq("id", r.id).eq("dept", r.dept).select().single()
       : await supabase.from("material_requests").insert({ ...payload, created_by: session?.username }).select().single();
     if (res.error) return setError("Could not save: " + res.error.message);
     const saved = Array.isArray(res.data) ? res.data[0] : res.data;
@@ -136,7 +139,7 @@ export default function MaterialRequests() {
   async function remove(r) {
     if (!confirm(`${t("Delete")} ${r.request_no}?`)) return;
     setRows((prev) => prev.filter((x) => x.id !== r.id));
-    await supabase.from("material_requests").update({ deleted: true, deleted_by: session?.username, deleted_at: new Date().toISOString() }).eq("id", r.id);
+    await supabase.from("material_requests").update({ deleted: true, deleted_by: session?.username, deleted_at: new Date().toISOString() }).eq("id", r.id).eq("dept", r.dept);
   }
 
   const suggestions = useMemo(() => {
@@ -155,6 +158,10 @@ export default function MaterialRequests() {
   const setItem = (i, patch) => setEditing((e) => ({ ...e, items: e.items.map((it, k) => (k === i ? { ...it, ...patch } : it)) }));
   const total = editing ? editing.items.reduce((s, it) => s + (lineTotal(it) || 0), 0) : 0;
 
+  if (!isAdmin && !myDept) {
+    return <p className="p-8 text-center text-sm text-slate-500">{t("Material requests are for CSSD, IPC and Laundry accounts.")}</p>;
+  }
+
   return (
     <div className="flex flex-col gap-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -164,7 +171,7 @@ export default function MaterialRequests() {
         </div>
         {!editing && (
           <div className="flex gap-2">
-            {DEPTS.map((d) => (
+            {depts.map((d) => (
               <button key={d} onClick={() => newRequest(d)} className="flex items-center gap-1 rounded-lg bg-teal-600 px-3 py-2 text-sm font-medium text-white hover:bg-teal-700">
                 <FilePlus2 className="h-4 w-4" />
                 {t("New")} {d}
@@ -185,7 +192,7 @@ export default function MaterialRequests() {
             </div>
             <div className="border-b-2 border-slate-900 py-1.5 text-center text-lg font-bold">
               <span dir="rtl">طلب مواد</span>{" "}
-              <select className="mx-1 border-none bg-transparent p-0 text-lg font-bold" value={editing.dept} onChange={(e) => setEditing({ ...editing, dept: e.target.value, request_no: editing.id ? editing.request_no : nextNo(e.target.value, editing.request_date) })}>
+              <select disabled={!isAdmin} className="mx-1 border-none bg-transparent p-0 text-lg font-bold" value={editing.dept} onChange={(e) => setEditing({ ...editing, dept: e.target.value, request_no: editing.id ? editing.request_no : nextNo(e.target.value, editing.request_date) })}>
                 {DEPTS.map((d) => (
                   <option key={d}>{d}</option>
                 ))}
@@ -299,13 +306,13 @@ export default function MaterialRequests() {
           <Search className="absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
           <input className="input ps-9" placeholder={t("Search...")} value={search} onChange={(e) => setSearch(e.target.value)} />
         </div>
-        <div className="tab-bar flex w-fit rounded-lg border border-slate-200 p-0.5 text-xs">
+        {isAdmin && <div className="tab-bar flex w-fit rounded-lg border border-slate-200 p-0.5 text-xs">
           {["all", ...DEPTS].map((d) => (
             <button key={d} onClick={() => setDeptFilter(d)} className={`rounded-md px-3 py-1 font-medium ${deptFilter === d ? "bg-teal-600 text-white" : "text-slate-500"}`}>
               {d === "all" ? t("All") : d}
             </button>
           ))}
-        </div>
+        </div>}
       </div>
 
       {loading && <p className="p-6 text-center text-sm text-slate-400">{t("Loading...")}</p>}

@@ -159,7 +159,7 @@ export default function App() {
         <Route
           path="/material-requests"
           element={
-            <ProtectedRoute adminOnly>
+            <ProtectedRoute>
               <Layout>
                 <MaterialRequests />
               </Layout>
