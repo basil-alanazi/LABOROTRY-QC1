@@ -435,6 +435,13 @@ async function handleFile(request, env, url) {
   const loc = splitStoragePath(url.pathname, "/files/");
   if (!loc) return new Response("Not found", { status: 404 });
   const session = env.SESSION_SECRET ? await getSession(request, env, cookieToken(request)) : null;
+  // The employee's own QR profile (public, opened with the employee id) may
+  // open that employee's shared documents (vaccination / blood test files)
+  // without signing in — only files listed on that employee and not marked
+  // internal; every other file still needs a signed-in account.
+  if (!session && loc.bucket === "employee-health-attachments" && (await isSharedEmployeeDoc(env, url.searchParams.get("e"), loc.path))) {
+    return serveObject(env, loc, url);
+  }
   if (!session) {
     const html = (request.headers.get("accept") || "").includes("text/html");
     return html
@@ -445,6 +452,22 @@ async function handleFile(request, env, url) {
   if (loc.bucket === "employee-health-attachments" && !["owner", "ic"].includes(session.role) && !session.empHealth) {
     return new Response("Not allowed", { status: 403, headers: { "cache-control": "no-store" } });
   }
+  return serveObject(env, loc, url);
+}
+
+async function isSharedEmployeeDoc(env, employeeId, path) {
+  if (!employeeId || !/^[0-9a-f-]{36}$/i.test(employeeId)) return false;
+  const row = await env.DB.prepare(`SELECT employee_documents FROM employees WHERE id = ?`).bind(employeeId).first();
+  let docs = [];
+  try {
+    docs = JSON.parse(row?.employee_documents || "[]");
+  } catch {
+    return false;
+  }
+  return Array.isArray(docs) && docs.some((d) => d && d.path === path && !d.internal);
+}
+
+async function serveObject(env, loc, url) {
   const obj = await env.FILES.get(loc.key);
   if (!obj) return new Response("Not found", { status: 404 });
   const headers = new Headers();

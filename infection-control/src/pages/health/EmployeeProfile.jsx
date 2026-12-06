@@ -254,7 +254,7 @@ export default function EmployeeProfile() {
                     {docs.map((a, i) => (
                       <a
                         key={i}
-                        href={attachmentUrl(a.path)}
+                        href={`${attachmentUrl(a.path)}${attachmentUrl(a.path).includes("?") ? "&" : "?"}e=${employee.id}`}
                         target="_blank"
                         rel="noreferrer"
                         className="flex items-center gap-1.5 rounded-lg border border-slate-100 px-3 py-2 text-sm font-medium text-teal-700 hover:underline"
