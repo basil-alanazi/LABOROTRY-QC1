@@ -1575,4 +1575,7 @@ export const ar = {
   "File uploaded": "تم رفع الملف",
   "Remove this file?": "حذف هذا الملف؟",
   "No visits yet — add the first one with “New visit”.": "لا توجد زيارات — أضف أول زيارة من «زيارة جديدة».",
+  "Filled automatically from the surveillance records — type a number to override": "محسوب تلقائياً من سجلات الترصد — اكتب رقم لو تبي تغيره",
+  "Surveillance shows": "الترصد يقول",
+  "Shaded boxes = filled automatically from the surveillance records. A number you type always wins; clear it to go back to the automatic one.": "الخانات الملوّنة = محسوبة تلقائياً من سجلات الترصد. الرقم اللي تكتبه بيدك هو اللي يعتمد، وإذا مسحته يرجع التلقائي.",
 };
