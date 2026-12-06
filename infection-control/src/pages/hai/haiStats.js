@@ -132,6 +132,18 @@ export function sumRows(rows) {
   return t;
 }
 
+// Caesarean sections are typed many ways ("LSCS 2ND TIME", "C-section"…);
+// a blank type counts as LSCS because only LSCS is under surveillance so far.
+export function isLscs(type) {
+  const t = String(type || "").trim();
+  return !t || /lscs|c[\s-]*s(ection)?\b|caesar|cesar/i.test(t);
+}
+export function procedureGroup(type) {
+  const t = String(type || "").trim();
+  if (isLscs(t)) return "LSCS";
+  return t.replace(/\s+/g, " ");
+}
+
 // SSI: procedures by the month of the operation.
 export function ssiMonthly(cases, months) {
   return months.map((mk) => {
@@ -145,7 +157,7 @@ export function ssiByProcedure(cases, months) {
   const by = new Map();
   for (const c of cases) {
     if (!set.has(String(c.date_of_procedure || "").slice(0, 7))) continue;
-    const k = (c.surgical_procedure_type || "Not specified").trim() || "Not specified";
+    const k = procedureGroup(c.surgical_procedure_type);
     const e = by.get(k) || { type: k, total: 0, ssi: 0, list: [], ssiList: [] };
     e.total++;
     e.list.push(c);

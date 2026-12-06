@@ -5,6 +5,8 @@ import { useAuth } from "../../lib/auth.jsx";
 import { useLanguage } from "../../lib/i18n.jsx";
 import { downloadExcel } from "../../lib/exportExcel";
 import { downloadPdf } from "../../lib/exportPdf";
+import { fetchAllRows } from "../../lib/fetchAll";
+import { icuMonthly, isLscs } from "../../pages/hai/haiStats.js";
 
 const MONTH_LABELS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
@@ -137,13 +139,49 @@ const CATEGORIES = [
 const THIS_YEAR = new Date().getFullYear();
 const YEAR_OPTIONS = [THIS_YEAR - 1, THIS_YEAR, THIS_YEAR + 1];
 
+// Numbers the page fills in by itself from the surveillance records. A
+// number typed by hand for a month always wins; empty fields show these.
+const ICU_AUTO = {
+  cauti_icu: ["adult", "CAUTI"],
+  clabsi_icu: ["adult", "CLABSI"],
+  vae_icu: ["adult", "VAE"],
+  clabsi_nicu: ["ped", "CLABSI"],
+  vae_nicu: ["ped", "VAE"],
+};
+const AUTO_CATEGORIES = new Set([...Object.keys(ICU_AUTO), "ssi_lscs", "hand_hygiene"]);
+
+function autoValues(cat, mk, src, types) {
+  if (!src) return null;
+  if (ICU_AUTO[cat]) {
+    const [unit, ev] = ICU_AUTO[cat];
+    const list = src.icu.filter((p) => (unit === "adult" ? types.adult : types.ped).includes(p.icu_type));
+    const row = icuMonthly(list, [mk])[0];
+    if (!row.patientDays) return null;
+    return { cases: row[ev].cases, device_days: row[ev].days, patient_days: row.patientDays, total_patients: row[ev].patients.length };
+  }
+  if (cat === "ssi_lscs") {
+    const list = src.ssi.filter((c) => String(c.date_of_procedure || "").slice(0, 7) === mk && isLscs(c.surgical_procedure_type));
+    if (!list.length) return null;
+    return { cases: list.filter((c) => c.ssi_detected).length, total_procedures: list.length, total_patients: list.length };
+  }
+  if (cat === "hand_hygiene") {
+    const list = src.hh.filter((o) => String(o.date || "").slice(0, 7) === mk);
+    const sum = (k) => list.reduce((n, o) => n + (Number(o[k]) || 0), 0);
+    if (!sum("total_opportunities")) return null;
+    return { total_opportunities: sum("total_opportunities"), total_correct: sum("compliant"), hw: sum("hand_wash"), hr: sum("hand_rub") };
+  }
+  return null;
+}
+const isBlank = (v) => v === undefined || v === null || v === "";
+
 function monthStr(year, monthIndex) {
   return `${year}-${String(monthIndex + 1).padStart(2, "0")}-01`;
 }
 
 export default function MonthlyIndicatorsTab({ isAdmin }) {
-  const { session } = useAuth();
+  const { session, config } = useAuth();
   const { t } = useLanguage();
+  const [src, setSrc] = useState(null); // surveillance records for the automatic numbers
   const [category, setCategory] = useState(CATEGORIES[0].key);
   const [year, setYear] = useState(THIS_YEAR);
   const [rowsByMonth, setRowsByMonth] = useState({});
@@ -181,6 +219,16 @@ export default function MonthlyIndicatorsTab({ isAdmin }) {
     };
   }, [category, year]);
 
+  useEffect(() => {
+    if (src || !AUTO_CATEGORIES.has(category)) return;
+    (async () => {
+      const all = (table) => fetchAllRows((from, to) => supabase.from(table).select("*").eq("deleted", false).range(from, to));
+      const [icu, ssi, hh] = await Promise.all([all("hai_icu_surveillance"), all("hai_ssi_surveillance"), all("hh_observations")]);
+      setSrc({ icu: icu.data ?? [], ssi: ssi.data ?? [], hh: hh.data ?? [] });
+    })();
+  }, [category, src]);
+  const types = { adult: config?.hai_icu_types_adult ?? [], ped: config?.hai_icu_types_pediatric ?? [] };
+
   function fieldValue(data, key) {
     return data?.[key] ?? "";
   }
@@ -197,7 +245,25 @@ export default function MonthlyIndicatorsTab({ isAdmin }) {
     if (error) flash({ type: "error", text: "Could not save: " + error.message });
   }
 
-  const monthRows = useMemo(() => MONTH_LABELS.map((label, i) => ({ label, month: monthStr(year, i), data: rowsByMonth[monthStr(year, i)] || {} })), [rowsByMonth, year]);
+  const monthRows = useMemo(
+    () =>
+      MONTH_LABELS.map((label, i) => {
+        const month = monthStr(year, i);
+        const manual = rowsByMonth[month] || {};
+        const auto = autoValues(category, month.slice(0, 7), src, types) || {};
+        const data = { ...manual };
+        const autoKeys = new Set();
+        for (const [k, v] of Object.entries(auto)) {
+          if (isBlank(manual[k])) {
+            data[k] = v;
+            autoKeys.add(k);
+          }
+        }
+        return { label, month, data, manual, auto, autoKeys };
+      }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [rowsByMonth, year, category, src, types.adult.join(), types.ped.join()]
+  );
 
   function exportRows() {
     const headers = ["Month", ...activeCategory.fields.map((f) => t(f.label))];
@@ -249,6 +315,13 @@ export default function MonthlyIndicatorsTab({ isAdmin }) {
         </div>
       </div>
 
+      {AUTO_CATEGORIES.has(category) && (
+        <p className="flex items-center gap-2 text-xs text-slate-500">
+          <span className="inline-block h-3 w-6 rounded bg-teal-50 ring-1 ring-teal-200" />
+          {t("Shaded boxes = filled automatically from the surveillance records. A number you type always wins; clear it to go back to the automatic one.")}
+        </p>
+      )}
+
       {message && <p className={`rounded-lg px-3 py-2 text-sm ${message.type === "error" ? "bg-red-50 text-red-700" : "bg-emerald-50 text-emerald-700"}`}>{message.text}</p>}
 
       <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
@@ -281,7 +354,8 @@ export default function MonthlyIndicatorsTab({ isAdmin }) {
                       ) : (
                         <input
                           type="number"
-                          className="input-cell w-20 text-center"
+                          className={`input-cell w-20 text-center ${r.autoKeys.has(f.key) ? "bg-teal-50 font-semibold text-teal-800" : ""}`}
+                          title={r.autoKeys.has(f.key) ? t("Filled automatically from the surveillance records — type a number to override") : !isBlank(r.auto[f.key]) && String(r.auto[f.key]) !== String(r.manual[f.key]) ? `${t("Surveillance shows")} ${r.auto[f.key]}` : undefined}
                           disabled={!isAdmin}
                           value={fieldValue(r.data, f.key)}
                           onChange={(e) => updateLocal(r.month, f.key, e.target.value)}
