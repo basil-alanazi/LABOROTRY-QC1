@@ -1,10 +1,10 @@
 import { useMemo, useState } from "react";
-import { CalendarDays, ChevronDown, ChevronRight, FileSpreadsheet } from "lucide-react";
+import { AlertTriangle, CalendarDays, ChevronDown, ChevronRight, FileSpreadsheet, MessageCircle } from "lucide-react";
 import { useLanguage } from "../../lib/i18n.jsx";
 import { fmtDate } from "../../lib/dates";
 import { downloadExcel } from "../../lib/exportExcel";
 import { MONTH_NAMES, procedureGroup } from "../../pages/hai/haiStats.js";
-import { followUpStatus } from "../../pages/hai/ssiFollowUp";
+import { followUpStatus, possibleSsi, whatsappLink, WHATSAPP_FROM } from "../../pages/hai/ssiFollowUp";
 
 // Monthly SSI sheet for the IC team: every operation of the month (by date of
 // surgery, whatever its status now), the SSI count and rate, per procedure,
@@ -100,7 +100,7 @@ export default function SsiMonthSheet({ cases }) {
           <table className="w-full min-w-[46rem] text-xs">
             <thead className="bg-slate-50 text-slate-500">
               <tr>
-                {["#", "Patient Name", "MRN", "Procedure", "Date of surgery", "Doctor", "SSI", "1st", "2nd", "3rd"].map((h) => (
+                {["#", "Patient Name", "MRN", "Procedure", "Date of surgery", "Doctor", "SSI", "1st", "2nd", "3rd", "WhatsApp"].map((h) => (
                   <th key={h} className="px-2 py-1.5 text-start font-medium">
                     {t(h)}
                   </th>
@@ -111,7 +111,15 @@ export default function SsiMonthSheet({ cases }) {
               {rows.map(({ c, proc, fu }, i) => (
                 <tr key={c.id} className={`border-t border-slate-100 ${c.ssi_detected ? "bg-red-50/60" : ""}`}>
                   <td className="px-2 py-1.5 text-slate-400">{i + 1}</td>
-                  <td className="px-2 py-1.5">{c.patient_name}</td>
+                  <td className="px-2 py-1.5">
+                    {c.patient_name}
+                    {possibleSsi(c).length > 0 && !c.ssi_detected && (
+                      <span className="ms-1 inline-flex items-center gap-0.5 rounded bg-red-100 px-1.5 py-0.5 text-[10px] font-semibold text-red-700">
+                        <AlertTriangle className="h-3 w-3" />
+                        {t("Possible SSI")}
+                      </span>
+                    )}
+                  </td>
                   <td className="px-2 py-1.5">{c.mrn}</td>
                   <td className="px-2 py-1.5">{proc}</td>
                   <td className="px-2 py-1.5">{fmtDate(c.date_of_procedure)}</td>
@@ -122,11 +130,18 @@ export default function SsiMonthSheet({ cases }) {
                       {fuMark[k]}
                     </td>
                   ))}
+                  <td className="px-2 py-1.5">
+                    {c.date_of_procedure >= WHATSAPP_FROM && whatsappLink(c.mobile) ? (
+                      <a href={whatsappLink(c.mobile)} target="_blank" rel="noreferrer" className="inline-flex rounded-md bg-emerald-600 p-1 text-white hover:bg-emerald-700" title="WhatsApp">
+                        <MessageCircle className="h-3.5 w-3.5" />
+                      </a>
+                    ) : null}
+                  </td>
                 </tr>
               ))}
               {rows.length === 0 && (
                 <tr>
-                  <td colSpan={10} className="px-2 py-4 text-center text-slate-400">
+                  <td colSpan={11} className="px-2 py-4 text-center text-slate-400">
                     {t("No operations in this month.")}
                   </td>
                 </tr>

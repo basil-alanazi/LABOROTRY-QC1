@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { AlertTriangle, Check, FileSpreadsheet, FileText, Pencil, Plus, Trash2, UserPlus } from "lucide-react";
+import { AlertTriangle, Check, FileSpreadsheet, MessageCircle, FileText, Pencil, Plus, Trash2, UserPlus } from "lucide-react";
 import { supabase } from "../../lib/supabaseClient";
 import { useAuth } from "../../lib/auth.jsx";
 import { useLanguage } from "../../lib/i18n.jsx";
@@ -7,7 +7,7 @@ import { downloadExcel } from "../../lib/exportExcel";
 import { downloadPdf } from "../../lib/exportPdf";
 import { fetchAllRows } from "../../lib/fetchAll";
 import { fmtDate } from "../../lib/dates";
-import { FOLLOW_UP_LABELS, followUpStatus, overdueFollowUps, addDays, todayIso } from "./ssiFollowUp";
+import { FOLLOW_UP_LABELS, followUpStatus, overdueFollowUps, addDays, todayIso, possibleSsi, whatsappLink, WHATSAPP_FROM, unseenOverdue, markOverdueSeen } from "./ssiFollowUp";
 import DateInput from "../../components/DateInput.jsx";
 
 const todayStr = () => new Date().toISOString().slice(0, 10);
@@ -119,6 +119,7 @@ const emptyFollowUp = {
   type: "", date: "", fever: "", pain_tenderness: "", redness: "", swelling: "", purulent_discharge: "", wound_dehiscence: "", surgical_site_swab_sent: "", wound_status: "",
 };
 const SIGN_FIELDS = ["fever", "pain_tenderness", "redness", "swelling", "purulent_discharge", "wound_dehiscence"];
+const SIGN_LABELS = { fever: "Fever", pain_tenderness: "Pain / tenderness", redness: "Redness", swelling: "Swelling", purulent_discharge: "Purulent discharge", wound_dehiscence: "Wound dehiscence" };
 const ASA_SCORE_OPTIONS = ["1", "2", "3", "4", "5"];
 const ASA_SCORE_GOOD = ["1", "2"];
 const WOUND_CLASS_OPTIONS = ["Clean", "Clean Contaminated", "Contaminated", "Dirty/Infected"];
@@ -446,6 +447,20 @@ export default function HaiSurveillance() {
   }, [ssiCases, selectedDoctor, doctorFileNoFilter, followUpPeriod, followUpStatusFilter]);
   // Missed post-op visits — shown to the owner and IC accounts only.
   const overdueVisits = useMemo(() => (isAdmin ? overdueFollowUps(ssiCases) : []), [ssiCases, isAdmin]);
+  const [seenTick, setSeenTick] = useState(0);
+  const unseenVisits = useMemo(() => unseenOverdue(overdueVisits, session?.username), [overdueVisits, session?.username, seenTick]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Possible SSI from the follow-up visits (purulent discharge, or 3+ other
+  // signs) — shown to the IC team in its own box; the records stay as they are.
+  const possibleSsiCases = useMemo(
+    () =>
+      isAdmin
+        ? ssiCases
+            .map((c) => ({ c, hits: possibleSsi(c) }))
+            .filter((x) => x.hits.length)
+            .sort((a, b) => String(b.c.date_of_procedure || "").localeCompare(String(a.c.date_of_procedure || "")))
+        : [],
+    [ssiCases, isAdmin]
+  );
   const visibleObCases = useMemo(
     () => obCases.filter((c) => heldRowIds.has(c.id) || matchesStatusFilter(c.current_status, statusFilter)).slice().sort(byUpdatedInSehaLast),
     [obCases, statusFilter, heldRowIds]
@@ -1127,18 +1142,84 @@ export default function HaiSurveillance() {
         />
       )}
 
-      {tab === "ssi" && isAdmin && overdueVisits.length > 0 && (
+      {tab === "ssi" && isAdmin && unseenVisits.length > 0 && (
         <div className="flex flex-wrap items-center gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-2.5 text-sm text-red-800">
           <AlertTriangle className="h-4 w-4 shrink-0" />
           <span>
-            <b>{overdueVisits.length}</b> {t("post-op follow-up visits are overdue (1st by day 10, 2nd by day 20, 3rd by day 30 after surgery).")}
+            <b>{unseenVisits.length}</b> {t("post-op follow-up visits are overdue (1st by day 10, 2nd by day 20, 3rd by day 30 after surgery).")}
           </span>
           <button
-            onClick={() => { setSsiView("doctor"); setSelectedDoctor(""); setFollowUpStatusFilter("overdue"); setFollowUpPeriod("60"); }}
+            onClick={() => {
+              markOverdueSeen(overdueVisits, session?.username);
+              setSeenTick((n) => n + 1);
+              setSsiView("doctor");
+              setSelectedDoctor("");
+              setFollowUpStatusFilter("overdue");
+              setFollowUpPeriod("60");
+            }}
             className="rounded-lg border border-red-300 bg-white px-3 py-1 text-xs font-medium text-red-700 hover:bg-red-100"
           >
             {t("Show them")}
           </button>
+        </div>
+      )}
+      {tab === "ssi" && isAdmin && unseenVisits.length === 0 && overdueVisits.length > 0 && (
+        <button
+          onClick={() => { setSsiView("doctor"); setSelectedDoctor(""); setFollowUpStatusFilter("overdue"); setFollowUpPeriod("60"); }}
+          className="w-fit text-xs text-slate-500 underline decoration-dotted hover:text-slate-700"
+        >
+          {overdueVisits.length} {t("overdue follow-up visits (already seen) — show")}
+        </button>
+      )}
+
+      {tab === "ssi" && isAdmin && possibleSsiCases.length > 0 && (
+        <div className="rounded-xl border-2 border-red-300 bg-white">
+          <div className="flex items-center gap-2 border-b border-red-100 bg-red-50 px-4 py-2 text-sm font-semibold text-red-800">
+            <AlertTriangle className="h-4 w-4" />
+            {t("Possible SSI — review")} ({possibleSsiCases.length})
+            <span className="text-xs font-normal text-red-700">{t("A follow-up visit with purulent discharge, or 3 or more other signs. The records are not changed.")}</span>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-xs">
+              <thead className="text-slate-500">
+                <tr>
+                  {["Patient Name", "MRN", "Date of surgery", "Doctor", "Visit", "Findings", "SSI marked", "WhatsApp"].map((h) => (
+                    <th key={h} className="px-3 py-1.5 text-start font-medium">{t(h)}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {possibleSsiCases.map(({ c, hits }) => {
+                  const wa = whatsappLink(c.mobile);
+                  return (
+                    <tr key={c.id} className="border-t border-slate-100 align-top">
+                      <td className="px-3 py-1.5 font-medium text-slate-800">{c.patient_name}</td>
+                      <td className="px-3 py-1.5">{c.mrn}</td>
+                      <td className="px-3 py-1.5">{fmtDate(c.date_of_procedure)}</td>
+                      <td className="px-3 py-1.5">{c.treating_doctor}</td>
+                      <td className="px-3 py-1.5">{hits.map((h) => `${t(FOLLOW_UP_LABELS[h.visit])}${h.date ? ` (${fmtDate(h.date)})` : ""}`).join(" · ")}</td>
+                      <td className="px-3 py-1.5 text-red-700">
+                        {hits
+                          .map((h) => [h.purulent ? t("Purulent discharge") : null, ...h.signs.map((k) => t(SIGN_LABELS[k] || k))].filter(Boolean).join(", "))
+                          .join(" | ")}
+                      </td>
+                      <td className="px-3 py-1.5">{c.ssi_detected ? <span className="font-semibold text-red-700">{t("Yes")}</span> : <span className="text-slate-400">{t("Not yet")}</span>}</td>
+                      <td className="px-3 py-1.5">
+                        {wa ? (
+                          <a href={wa} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2 py-1 text-[11px] font-semibold text-white hover:bg-emerald-700">
+                            <MessageCircle className="h-3.5 w-3.5" />
+                            WhatsApp
+                          </a>
+                        ) : (
+                          <span className="text-slate-300">—</span>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
 
@@ -1469,7 +1550,16 @@ function IcOnlyCells({ isAdmin, record, onFieldChange, onFieldBlurSave, onDobCom
     <>
       <td className={`${cellClass} px-1.5 py-0.5`}><DobInput value={record.date_of_birth} onFieldChange={onFieldChange} onCommit={onDobCommit} dischargeBg={dischargeBg} disabled={!editing} /></td>
       <td className={`${cellClass} px-1.5 py-0.5`}><GridText value={record.national_id} onChange={(e) => onFieldChange({ national_id: e.target.value })} onBlur={onFieldBlurSave} disabled={!editing} className={`min-w-[6rem] ${dischargeBg}`} /></td>
-      <td className={`${cellClass} px-1.5 py-0.5`}><GridText value={record.mobile} onChange={(e) => onFieldChange({ mobile: e.target.value })} onBlur={onFieldBlurSave} disabled={!editing} className={`min-w-[6rem] ${dischargeBg}`} /></td>
+      <td className={`${cellClass} px-1.5 py-0.5`}>
+        <div className="flex items-center gap-1">
+          <GridText value={record.mobile} onChange={(e) => onFieldChange({ mobile: e.target.value })} onBlur={onFieldBlurSave} disabled={!editing} className={`min-w-[6rem] ${dischargeBg}`} />
+          {record.date_of_procedure >= WHATSAPP_FROM && whatsappLink(record.mobile) && (
+            <a href={whatsappLink(record.mobile)} target="_blank" rel="noreferrer" title="WhatsApp" className="shrink-0 rounded-md bg-emerald-600 p-1 text-white hover:bg-emerald-700">
+              <MessageCircle className="h-3.5 w-3.5" />
+            </a>
+          )}
+        </div>
+      </td>
       <td className={`${cellClass} px-1.5 py-0.5`}><GridText value={record.nationality} onChange={(e) => onFieldChange({ nationality: e.target.value })} onBlur={onFieldBlurSave} disabled={!editing} className={`min-w-[5.5rem] ${dischargeBg}`} /></td>
     </>
   );
