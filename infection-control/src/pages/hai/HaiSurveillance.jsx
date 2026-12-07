@@ -7,8 +7,6 @@ import { downloadExcel } from "../../lib/exportExcel";
 import { downloadPdf } from "../../lib/exportPdf";
 import { fetchAllRows } from "../../lib/fetchAll";
 import { fmtDate } from "../../lib/dates";
-import IcuMonthSheet from "../../components/hai/IcuMonthSheet";
-import SsiMonthSheet from "../../components/hai/SsiMonthSheet";
 import { FOLLOW_UP_LABELS, followUpStatus, overdueFollowUps, addDays, todayIso } from "./ssiFollowUp";
 import DateInput from "../../components/DateInput.jsx";
 
@@ -1113,9 +1111,6 @@ export default function HaiSurveillance() {
           onToggleEventType={toggleEventType}
         />
       )}
-      {tab === "icu" && !loading && (
-        <IcuMonthSheet patients={patients.filter((p) => activeIcuTypes.includes(p.icu_type))} unitLabel={icuUnit === "adult" ? "ICU" : "NICU"} />
-      )}
 
       {tab === "vae" && (
         <VaeMonitoringTab
@@ -1242,7 +1237,6 @@ export default function HaiSurveillance() {
           onReopen={reopenSsiStage}
         />
       )}
-      {tab === "ssi" && ssiView === "all" && isAdmin && !loading && <SsiMonthSheet cases={ssiCases} />}
 
       {tab === "ssi" && ssiView === "doctor" && (isAdmin || lockedDoctor) && (
         <DoctorTrackerTable

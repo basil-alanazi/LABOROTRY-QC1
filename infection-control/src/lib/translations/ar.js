@@ -1621,4 +1621,7 @@ export const ar = {
   "Doctor": "الطبيب",
   "No operations in this month.": "لا توجد عمليات في هذا الشهر.",
   "Operations are counted in the month of the surgery, whatever their status now. ✔ done · ✘ overdue · … due soon · · not due yet. SSI rate = SSI ÷ operations × 100.": "العمليات تنحسب في شهر العملية مهما كانت حالتها الحين. ✔ تمت · ✘ متأخرة · … قريب موعدها · · ما جا موعدها. معدل SSI = عدد SSI ÷ العمليات × 100.",
+  "Monthly Surveillance Sheets": "الكشوفات الشهرية",
+  "Pick a unit and a month — patients, patient days, device days, operations and SSI are worked out automatically from the surveillance records.": "اختر القسم والشهر — المرضى وأيام التنويم وأيام الأجهزة والعمليات و SSI تنحسب تلقائياً من سجلات الترصد.",
+  "SSI (Operations)": "العمليات (SSI)",
 };
