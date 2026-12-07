@@ -34,14 +34,17 @@ function formatMonthLabel(dateStr) {
 }
 // Most recent date first; blank dates sink to the bottom rather than
 // being scattered in with dated ones.
+const newestFirst = (a, b) => String(b.created_at || "").localeCompare(String(a.created_at || "")) || String(a.id).localeCompare(String(b.id));
+
 function byDateDesc(dateField) {
   return (a, b) => {
     const da = a[dateField] ? new Date(a[dateField]).getTime() : null;
     const db = b[dateField] ? new Date(b[dateField]).getTime() : null;
-    if (da === null && db === null) return 0;
+    if (da === null && db === null) return newestFirst(a, b);
     if (da === null) return 1;
     if (db === null) return -1;
-    return db - da;
+    // Same date: the record added last comes first, so the order never shuffles.
+    return db - da || newestFirst(a, b);
   };
 }
 
