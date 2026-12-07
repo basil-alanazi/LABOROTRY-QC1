@@ -13,7 +13,13 @@
 import { ApiError } from "./query.js";
 
 const QUESTIONS_PER_TEST = 20;
-export const SECONDS_PER_QUESTION = 30;
+// The whole test has one time limit (10 minutes), not a timer per question.
+export const TEST_SECONDS = 600;
+// Shared infection-control questions added to every nurse's test, whatever
+// their department, so the test covers more than one topic.
+const NURSING_POOL = "Nursing Pool";
+const MAX_HAND_HYGIENE = 2; // at most this many hand-hygiene questions per test
+const EXIT_REASONS = new Set(["tab_hidden", "window_blur", "fullscreen_exit", "back_button", "page_closed", "time_up"]);
 const GRACE_SECONDS = 90;
 
 const SYNONYMS = { laboratory: "lab", er: "emergency", ertriage: "emergency", emergencyroom: "emergency", operatingroom: "or", theatre: "or", housekeeping: "housekeeping" };
@@ -45,9 +51,20 @@ export async function setForDepartment(env, dept) {
   return sets.find((s) => deptKey(s.department) === k) || sets.find((s) => parseList(s.covers).some((c) => deptKey(c) === k)) || null;
 }
 
+// Anyone whose department or job title mentions nursing is a nurse.
+export const isNurse = (emp) => /nurs/i.test(`${emp?.department || ""} ${emp?.job_title || ""}`);
+
+// The test set for an employee: by department; a nurse whose department has
+// no test of its own takes the general nursing (Wards) test.
+export async function setForEmployee(env, emp) {
+  const set = await setForDepartment(env, emp.department);
+  if (set || !isNurse(emp)) return set;
+  return setForDepartment(env, "Wards");
+}
+
 async function employeeById(env, id) {
   if (!id || typeof id !== "string") throw new ApiError("Employee not found", "NOT_FOUND");
-  const emp = await env.DB.prepare(`SELECT id, name, department, active FROM employees WHERE id = ?`).bind(id).first();
+  const emp = await env.DB.prepare(`SELECT id, name, department, job_title, active FROM employees WHERE id = ?`).bind(id).first();
   if (!emp || emp.active === 0) throw new ApiError("Employee not found", "NOT_FOUND");
   return emp;
 }
@@ -70,15 +87,37 @@ function shuffle(a) {
 
 const nowIso = () => new Date().toISOString();
 
+async function questionPool(env, set, emp) {
+  const depts = [set.department];
+  if (isNurse(emp) && set.department !== NURSING_POOL) depts.push(NURSING_POOL);
+  const marks = depts.map(() => "?").join(",");
+  const { results } = await env.DB.prepare(`SELECT id, question_text, options FROM ic_test_questions WHERE department IN (${marks}) AND active = 1`).bind(...depts).all();
+  return results || [];
+}
+
+// Random questions, with no more than MAX_HAND_HYGIENE about hand hygiene.
+function pickQuestions(pool) {
+  const out = [];
+  let hh = 0;
+  for (const q of shuffle(pool)) {
+    if (out.length >= QUESTIONS_PER_TEST) break;
+    const isHh = /hand\s*(hygiene|rub|wash)|hand\b/i.test(q.question_text);
+    if (isHh && hh >= MAX_HAND_HYGIENE) continue;
+    if (isHh) hh++;
+    out.push(q);
+  }
+  return out;
+}
+
 async function lookup(env, body) {
   const no = String(body.employee_no || "").trim();
   if (!no || !body.dept) throw new ApiError("Employee number not found", "NOT_FOUND");
   const set = await setForDepartment(env, body.dept);
-  const { results } = await env.DB.prepare(`SELECT id, department, active FROM employees WHERE employee_no = ?`).bind(no).all();
+  const { results } = await env.DB.prepare(`SELECT id, department, job_title, active FROM employees WHERE employee_no = ?`).bind(no).all();
   const target = set ? set.id : null;
   for (const e of results || []) {
     if (e.active === 0) continue;
-    const mine = await setForDepartment(env, e.department);
+    const mine = await setForEmployee(env, e);
     if ((target && mine && mine.id === target) || (!target && deptKey(e.department) === deptKey(body.dept))) return { employee_id: e.id };
   }
   throw new ApiError("Employee number not found in this department", "NOT_FOUND");
@@ -86,18 +125,15 @@ async function lookup(env, body) {
 
 async function info(env, body) {
   const emp = await employeeById(env, body.employee_id);
-  const set = await setForDepartment(env, emp.department);
+  const set = await setForEmployee(env, emp);
   const st = await attemptState(env, emp);
   let count = 0;
-  if (set) {
-    const r = await env.DB.prepare(`SELECT count(*) n FROM ic_test_questions WHERE department = ? AND active = 1`).bind(set.department).first();
-    count = Math.min(r?.n || 0, QUESTIONS_PER_TEST);
-  }
+  if (set) count = Math.min((await questionPool(env, set, emp)).length, QUESTIONS_PER_TEST);
   const last = st.attempts[0];
   return {
     employee: { name: emp.name, department: emp.department },
     set: set ? { title: set.title, policy_no: set.policy_no, pass_score: Math.min(set.pass_score, count || set.pass_score), questions: count } : null,
-    seconds_per_question: SECONDS_PER_QUESTION,
+    test_seconds: TEST_SECONDS,
     attempts_used: st.used,
     max_attempts: st.max,
     last: last ? { score: last.score, total: last.total, passed: !!last.passed, unfinished: last.status === "started" } : null,
@@ -106,12 +142,11 @@ async function info(env, body) {
 
 async function start(env, body) {
   const emp = await employeeById(env, body.employee_id);
-  const set = await setForDepartment(env, emp.department);
+  const set = await setForEmployee(env, emp);
   if (!set) throw new ApiError("No test is configured for your department", "NOT_FOUND");
   const st = await attemptState(env, emp);
   if (st.used >= st.max) throw new ApiError("You have already used your attempt. Ask Infection Control for a retake code.", "LOCKED");
-  const { results } = await env.DB.prepare(`SELECT id, question_text, options FROM ic_test_questions WHERE department = ? AND active = 1`).bind(set.department).all();
-  const picked = shuffle(results || []).slice(0, QUESTIONS_PER_TEST);
+  const picked = pickQuestions(await questionPool(env, set, emp));
   if (!picked.length) throw new ApiError("No test is configured for your department", "NOT_FOUND");
   const id = crypto.randomUUID();
   // The attempt is recorded the moment the test starts.
@@ -123,7 +158,7 @@ async function start(env, body) {
     .run();
   return {
     attempt_id: id,
-    seconds_per_question: SECONDS_PER_QUESTION,
+    test_seconds: TEST_SECONDS,
     questions: picked.map((q) => ({ id: q.id, text: q.question_text, options: shuffle(parseList(q.options).map((text, i) => ({ i, text }))) })),
   };
 }
@@ -146,13 +181,15 @@ async function submit(env, body) {
   const set = await env.DB.prepare(`SELECT pass_score FROM ic_test_sets WHERE department = ?`).bind(att.test_department).first();
   const total = ids.length;
   const passed = score >= Math.min(set?.pass_score ?? 8, total);
-  const limitMs = (total * SECONDS_PER_QUESTION + GRACE_SECONDS) * 1000;
+  const limitMs = (TEST_SECONDS + GRACE_SECONDS) * 1000;
   const late = Date.now() - Date.parse(att.started_at) > limitMs;
   const left = Math.max(0, Math.min(99, Number(body.left_count) || 0));
+  // Why the test ended early, as the phone saw it (left the page, closed it...).
+  const reasons = [].concat(body.exit_reasons || []).filter((r) => EXIT_REASONS.has(r)).slice(0, 10);
   await env.DB.prepare(
-    `UPDATE ic_test_attempts SET answers = ?, score = ?, total = ?, passed = ?, left_page_count = ?, status = 'submitted', submitted_at = ?, late = ? WHERE id = ? AND status = 'started'`
+    `UPDATE ic_test_attempts SET answers = ?, score = ?, total = ?, passed = ?, left_page_count = ?, exit_reason = ?, status = 'submitted', submitted_at = ?, late = ? WHERE id = ? AND status = 'started'`
   )
-    .bind(JSON.stringify(answers), score, total, passed ? 1 : 0, left, nowIso(), late ? 1 : 0, att.id)
+    .bind(JSON.stringify(answers), score, total, passed ? 1 : 0, left, reasons.join(",") || null, nowIso(), late ? 1 : 0, att.id)
     .run();
   return { score, total, passed, late };
 }

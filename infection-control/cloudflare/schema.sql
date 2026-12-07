@@ -602,7 +602,8 @@ CREATE TABLE IF NOT EXISTS "ic_test_attempts" (
   "submitted_at" TEXT,
   "question_ids" TEXT,
   "test_department" TEXT,
-  "late" INTEGER
+  "late" INTEGER,
+  "exit_reason" TEXT
 );
 CREATE INDEX IF NOT EXISTS "ic_test_attempts_employee_id_idx" ON "ic_test_attempts" ("employee_id");
 

@@ -26,6 +26,16 @@ const TABS = [
 const emptyQuestionForm = { question_text: "", options: ["", "", "", ""], correct_index: 0 };
 const emptySetForm = { title: "", policy_no: "", pass_score: 8, covers: "" };
 
+// Why a test ended early, as recorded by the phone.
+const EXIT_LABELS = {
+  tab_hidden: "Switched to another app / tab or opened a new page",
+  window_blur: "Left the test window (split screen or pop-up)",
+  fullscreen_exit: "Came out of full screen",
+  back_button: "Pressed back",
+  page_closed: "Closed the page / browser",
+  time_up: "Time ran out",
+};
+
 export default function IcKnowledgeTest() {
   const { session, config } = useAuth();
   const { t } = useLanguage();
@@ -298,9 +308,13 @@ export default function IcKnowledgeTest() {
                       </div>
                     </div>
                     <div className="flex items-center gap-2">
-                      {a.left_page_count > 0 && (
-                        <span className="rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-700">
-                          {t("Left page")} ×{a.left_page_count}
+                      {(a.left_page_count > 0 || a.exit_reason) && (
+                        <span className="rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-700" title={t("How the test was left")}>
+                          ⚠ {String(a.exit_reason || "")
+                            .split(",")
+                            .filter(Boolean)
+                            .map((r) => t(EXIT_LABELS[r] || r))
+                            .join(" · ") || `${t("Left page")} ×${a.left_page_count}`}
                         </span>
                       )}
                       {a.status === "started" && <span className="rounded-full bg-red-50 px-2 py-0.5 text-xs font-medium text-red-700">{t("Started, not finished")}</span>}

@@ -1635,4 +1635,11 @@ export const ar = {
   "Wound dehiscence": "انفتاح الجرح",
   "Possible SSI": "اشتباه SSI",
   "Scanned paper form": "النموذج الورقي الممسوح",
+  "How the test was left": "كيف طلع من الاختبار",
+  "Switched to another app / tab or opened a new page": "طلع لتطبيق أو تبويب ثاني أو فتح صفحة جديدة",
+  "Left the test window (split screen or pop-up)": "طلع من نافذة الاختبار (شاشة مقسومة أو نافذة منبثقة)",
+  "Came out of full screen": "طلع من وضع ملء الشاشة",
+  "Pressed back": "ضغط رجوع",
+  "Closed the page / browser": "قفل الصفحة / المتصفح",
+  "Time ran out": "خلص الوقت",
 };
