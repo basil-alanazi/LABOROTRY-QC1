@@ -56,10 +56,15 @@ export const isNurse = (emp) => /nurs/i.test(`${emp?.department || ""} ${emp?.jo
 
 // The test set for an employee: by department; a nurse whose department has
 // no test of its own takes the general nursing (Wards) test.
+// Clinical nursing areas keep their own test; any other nurse (e.g. a nurse
+// listed under OPD, Pedia, Doctor…, or with "Nurse" only in the job title)
+// takes the nursing (Wards) test.
+const NURSING_SETS = new Set(["icu", "nicu", "or", "emergency", "wards"]);
 export async function setForEmployee(env, emp) {
   const set = await setForDepartment(env, emp.department);
-  if (set || !isNurse(emp)) return set;
-  return setForDepartment(env, "Wards");
+  if (!isNurse(emp)) return set;
+  if (set && NURSING_SETS.has(deptKey(set.department))) return set;
+  return (await setForDepartment(env, "Wards")) || set;
 }
 
 async function employeeById(env, id) {
@@ -118,7 +123,9 @@ async function lookup(env, body) {
   for (const e of results || []) {
     if (e.active === 0) continue;
     const mine = await setForEmployee(env, e);
-    if ((target && mine && mine.id === target) || (!target && deptKey(e.department) === deptKey(body.dept))) return { employee_id: e.id };
+    // Any nurse may open the test from the nursing (Wards) test link.
+    const nursingLink = isNurse(e) && set && deptKey(set.department) === "wards";
+    if (nursingLink || (target && mine && mine.id === target) || (!target && deptKey(e.department) === deptKey(body.dept))) return { employee_id: e.id };
   }
   throw new ApiError("Employee number not found in this department", "NOT_FOUND");
 }
