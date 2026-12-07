@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useLanguage } from "../../lib/i18n.jsx";
 import DateInput from "../DateInput.jsx";
+import { supabase } from "../../lib/supabaseClient";
 
 const SENSITIVITY_OPTIONS = ["", "S", "I", "R", "NT"];
 
@@ -84,6 +85,22 @@ export default function SectionedFormModal({ config, record, onSave, onCancel })
               {t("Department")}
               <input className="input-cell" value={form.header.department ?? ""} onChange={(e) => setHeader("department", e.target.value)} />
             </label>
+            {config.key === "ssi_bundle" && (
+              <label className="flex flex-col gap-1 text-xs text-slate-500">
+                {t("Date of surgery")}
+                <DateInput className="input-cell" value={form.header.surgery_date ?? ""} onChange={(e) => setHeader("surgery_date", e.target.value)} />
+              </label>
+            )}
+            {form.header.scan_path && (
+              <a
+                href={supabase.storage.from("tracker-attachments").getPublicUrl(form.header.scan_path).data.publicUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="self-end rounded-lg border border-teal-600 px-3 py-1.5 text-center text-xs font-semibold text-teal-700 hover:bg-teal-50"
+              >
+                📄 {t("Scanned paper form")}
+              </a>
+            )}
           </div>
 
           {config.sections.map((section, sIdx) => (

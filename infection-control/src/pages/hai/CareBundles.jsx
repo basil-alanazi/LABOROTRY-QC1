@@ -4,6 +4,7 @@ import { supabase } from "../../lib/supabaseClient";
 import { useAuth } from "../../lib/auth.jsx";
 import { useLanguage } from "../../lib/i18n.jsx";
 import { fetchAllRows } from "../../lib/fetchAll";
+import { fmtDate } from "../../lib/dates";
 import { BUNDLE_TYPES, getBundleConfig } from "../../components/hai/careBundleConfigs";
 import { SECTIONED_FORMS, getSectionedFormConfig } from "../../components/hai/sectionedFormConfigs";
 import CareBundleFormModal from "../../components/hai/CareBundleFormModal";
@@ -50,9 +51,11 @@ export default function CareBundles() {
 
   const visibleRows = useMemo(() => {
     const q = search.trim().toLowerCase();
-    if (!q) return rows;
-    return rows.filter((r) => (r.header?.patient_name || "").toLowerCase().includes(q) || (r.header?.file_no || "").toLowerCase().includes(q));
-  }, [rows, search]);
+    const list = q ? rows.filter((r) => (r.header?.patient_name || "").toLowerCase().includes(q) || (r.header?.file_no || "").toLowerCase().includes(q)) : rows;
+    // SSI bundle forms are listed by date of surgery, newest first.
+    if (bundleType !== "ssi_bundle") return list;
+    return [...list].sort((a, b) => String(b.header?.surgery_date || "").localeCompare(String(a.header?.surgery_date || "")));
+  }, [rows, search, bundleType]);
 
   async function handleSave(form) {
     try {
@@ -118,7 +121,7 @@ export default function CareBundles() {
               <th className="border-b border-slate-200 px-3 py-2 text-start font-medium">{t("Patient Name")}</th>
               <th className="border-b border-slate-200 px-3 py-2 text-start font-medium">{t("Patient File No")}</th>
               <th className="border-b border-slate-200 px-3 py-2 text-start font-medium">{t("Department")}</th>
-              <th className="border-b border-slate-200 px-3 py-2 text-start font-medium">{t("Days recorded")}</th>
+              <th className="border-b border-slate-200 px-3 py-2 text-start font-medium">{bundleType === "ssi_bundle" ? t("Date of surgery") : t("Days recorded")}</th>
               <th className="border-b border-slate-200 px-3 py-2 w-20"></th>
             </tr>
           </thead>
@@ -148,7 +151,7 @@ export default function CareBundles() {
                     {row.header?.department || "—"}
                   </td>
                   <td className="cursor-pointer px-3 py-2" onClick={() => setEditing(row)}>
-                    {isSectioned ? "—" : (row.daily_rows ?? []).length}
+                    {bundleType === "ssi_bundle" ? fmtDate(row.header?.surgery_date) || "—" : isSectioned ? "—" : (row.daily_rows ?? []).length}
                   </td>
                   <td className="px-3 py-2 text-end">
                     {isAdmin && (
