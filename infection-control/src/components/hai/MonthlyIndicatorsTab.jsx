@@ -150,7 +150,34 @@ const ICU_AUTO = {
 };
 const AUTO_CATEGORIES = new Set([...Object.keys(ICU_AUTO), "ssi_lscs", "hand_hygiene"]);
 
+// "Bundle Done" from the care bundle forms: SSI — SSI bundle forms of the
+// month (by date of surgery); devices — patients with a daily bundle check
+// recorded in the month (CLABSI split ICU / NICU by the form's department).
+const BUNDLE_FORM = { cauti_icu: "cauti", clabsi_icu: "clabsi", clabsi_nicu: "clabsi", vae_icu: "vae_icu", vae_nicu: "vae_nicu" };
+function bundleDone(cat, mk, src) {
+  const forms = src.cb ?? [];
+  if (cat === "ssi_lscs") return forms.filter((f) => f.bundle_type === "ssi_bundle" && String(f.header?.surgery_date || "").slice(0, 7) === mk).length;
+  const type = BUNDLE_FORM[cat];
+  if (!type) return 0;
+  const nicu = (f) => /nicu|picu|neonat/i.test(`${f.header?.department || ""} ${f.header?.unit || ""} ${f.header?.ward_unit || ""}`);
+  const people = new Set();
+  for (const f of forms) {
+    if (f.bundle_type !== type) continue;
+    if (cat === "clabsi_icu" && nicu(f)) continue;
+    if (cat === "clabsi_nicu" && !nicu(f)) continue;
+    if ((f.daily_rows ?? []).some((d) => String(d.date || "").slice(0, 7) === mk)) people.add(f.header?.file_no || f.header?.patient_name || f.id);
+  }
+  return people.size;
+}
+
 function autoValues(cat, mk, src, types) {
+  const base = autoBase(cat, mk, src, types);
+  if (!base || !src) return base;
+  const done = bundleDone(cat, mk, src);
+  return done ? { ...base, bundle_done: done } : base;
+}
+
+function autoBase(cat, mk, src, types) {
   if (!src) return null;
   if (ICU_AUTO[cat]) {
     const [unit, ev] = ICU_AUTO[cat];
@@ -223,8 +250,8 @@ export default function MonthlyIndicatorsTab({ isAdmin }) {
     if (src || !AUTO_CATEGORIES.has(category)) return;
     (async () => {
       const all = (table) => fetchAllRows((from, to) => supabase.from(table).select("*").eq("deleted", false).range(from, to));
-      const [icu, ssi, hh] = await Promise.all([all("hai_icu_surveillance"), all("hai_ssi_surveillance"), all("hh_observations")]);
-      setSrc({ icu: icu.data ?? [], ssi: ssi.data ?? [], hh: hh.data ?? [] });
+      const [icu, ssi, hh, cb] = await Promise.all([all("hai_icu_surveillance"), all("hai_ssi_surveillance"), all("hh_observations"), all("hai_care_bundle_forms")]);
+      setSrc({ icu: icu.data ?? [], ssi: ssi.data ?? [], hh: hh.data ?? [], cb: cb.data ?? [] });
     })();
   }, [category, src]);
   const types = { adult: config?.hai_icu_types_adult ?? [], ped: config?.hai_icu_types_pediatric ?? [] };
