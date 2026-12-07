@@ -123,6 +123,11 @@ export default function Layout({ children }) {
         isAdmin && { to: "/hai-report", icon: BarChart3, label: "HAI Report & Statistics" },
         canViewHaiSurveillance && !(session?.haiScope && !isAdmin) && { to: "/hai-monthly-indicators", icon: Dna, label: "Monthly IPC Indicator" },
         canViewHaiSurveillance && { to: "/hai-care-bundles", icon: ClipboardList, label: "IPC Care Bundles" },
+        (isAdmin || ["MW", "FW"].includes(String(session?.department || "").trim().toUpperCase())) && {
+          to: "/ward-devices",
+          icon: ClipboardList,
+          label: "ICU devices — ward follow-up",
+        },
         isAdmin && { to: "/cases", icon: ShieldAlert, label: "Suspected/Confirmed Cases" },
         isAdmin && { to: "/antibiogram", icon: FlaskConical, label: "Antibiogram" },
       ],

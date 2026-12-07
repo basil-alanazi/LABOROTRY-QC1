@@ -341,7 +341,8 @@ CREATE TABLE IF NOT EXISTS "hai_icu_surveillance" (
   "mobile" TEXT DEFAULT '',
   "nationality" TEXT DEFAULT '',
   "updated_in_seha_status" TEXT,
-  "status_after_discharge" INTEGER DEFAULT 0
+  "status_after_discharge" INTEGER DEFAULT 0,
+  "transferred_to" TEXT
 );
 CREATE INDEX IF NOT EXISTS "hai_icu_surveillance_unit_admission_date_idx" ON "hai_icu_surveillance" ("unit_admission_date");
 

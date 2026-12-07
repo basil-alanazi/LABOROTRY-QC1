@@ -57,6 +57,31 @@ function materialAllowed(q, session) {
   return false;
 }
 
+// Ward follow-up of ICU devices: a staff account of the Male / Female Ward
+// sees the ICU patients transferred to its own ward (a short list of
+// columns) and may only fill in the device removal dates.
+const WARD_DEPTS = new Set(["MW", "FW"]);
+const WARD_READ_COLS = new Set([
+  "id", "patient_name", "mrn", "icu_type", "unit_admission_date", "date_of_discharge", "current_status", "transferred_to",
+  "urinary_catheter_insertion", "urinary_catheter_removed", "central_line_insertion", "central_line_removed",
+  "ventilator_insertion", "ventilator_removed", "deleted",
+]);
+const WARD_WRITE_COLS = new Set(["urinary_catheter_removed", "central_line_removed", "ventilator_removed"]);
+function wardDevicesAllowed(q, session) {
+  const ward = String(session?.department || "").trim().toUpperCase();
+  if (!WARD_DEPTS.has(ward) || eqValue(q, "transferred_to") !== ward) return false;
+  const op = q.op || "select";
+  if (op === "select") {
+    const cols = String(q.columns || "").split(",").map((c) => c.trim()).filter(Boolean);
+    return cols.length > 0 && cols.every((c) => WARD_READ_COLS.has(c));
+  }
+  if (op === "update") {
+    const keys = Object.keys(q.payload || {});
+    return eqValue(q, "id") !== undefined && keys.length > 0 && keys.every((k) => WARD_WRITE_COLS.has(k));
+  }
+  return false;
+}
+
 const ATTENDANCE_COLS = new Set(["lecture_id", "employee_no", "employee_name", "department", "signature_path"]);
 
 // Looking an employee up by employee number without signing in (IC test
@@ -191,6 +216,8 @@ export function checkAccess(q, session) {
       forbid("Only the Infection Control team can open this page");
     }
   }
+
+  if (q.table === "hai_icu_surveillance" && !ADMIN_ROLES.has(session.role) && wardDevicesAllowed(q, session)) return;
 
   if (!ADMIN_ROLES.has(session.role) && !staffMayUse(q, session)) {
     // Whatever the public QR pages may do (IC test, lecture attendance) stays

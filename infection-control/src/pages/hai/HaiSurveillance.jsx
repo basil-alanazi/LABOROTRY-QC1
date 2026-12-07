@@ -63,6 +63,11 @@ const RETIRED_SSI_DOCTORS = ["Dr.Rezk"];
 // these options.
 const SSI_DOCTOR_OPTIONS = ["DR.JAMILA", "DR RASHA", "DR.JAKLIN"];
 
+const TRANSFER_WARDS = [
+  ["MW", "Male Ward"],
+  ["FW", "Female Ward"],
+  ["OTHER", "Other"],
+];
 const STATUS_OPTIONS = ["admitted", "discharged", "transferred", "referred", "expired", "other"];
 const statusLabel = (s) => (s ? s[0].toUpperCase() + s.slice(1) : "—");
 
@@ -546,6 +551,7 @@ export default function HaiSurveillance() {
         hai_detected: !!p.hai_detected,
         hai_event_types: p.hai_event_types ?? [],
         current_status,
+        transferred_to: current_status === "transferred" ? p.transferred_to || null : null,
         date_of_discharge: p.date_of_discharge || null,
         status_after_discharge: !!p.status_after_discharge,
         comments: p.comments,
@@ -1687,6 +1693,21 @@ function IcuRow({ p, icuTypes, isAdmin, onFieldChange, onFieldBlurSave, onSaveRo
             <option key={s} value={s}>{t(statusLabel(s))}</option>
           ))}
         </select>
+        {p.current_status === "transferred" && (
+          <select
+            className={`input-cell mt-0.5 w-full ${!p.transferred_to ? "bg-amber-50" : ""}`}
+            disabled={!editing}
+            value={p.transferred_to || ""}
+            title={t("Ward the patient went to — that ward then enters the device removal dates")}
+            onChange={(e) => onFieldChange({ transferred_to: e.target.value })}
+            onBlur={onFieldBlurSave}
+          >
+            <option value="">{t("To which ward?")}</option>
+            {TRANSFER_WARDS.map(([k, l]) => (
+              <option key={k} value={k}>{t(l)}</option>
+            ))}
+          </select>
+        )}
       </td>
       <td className={`px-1.5 py-0.5 text-center ${rowBg}`}>
         <input type="checkbox" disabled={!editing || !isAdmin} checked={!!p.status_after_discharge} onChange={(e) => onStatusAfterDischargeToggle(e.target.checked)} />
