@@ -38,6 +38,7 @@ const HaiSurveillance = lazy(() => import("./pages/hai/HaiSurveillance.jsx"));
 const MonthlyIndicators = lazy(() => import("./pages/hai/MonthlyIndicators.jsx"));
 const HaiReport = lazy(() => import("./pages/hai/HaiReport.jsx"));
 const IcaVisits = lazy(() => import("./pages/ic-team/IcaVisits.jsx"));
+const WardDevices = lazy(() => import("./pages/hai/WardDevices.jsx"));
 const CareBundles = lazy(() => import("./pages/hai/CareBundles.jsx"));
 
 function RouteLoading() {
@@ -273,6 +274,16 @@ export default function App() {
             <ProtectedRoute haiSurveillanceAccess>
               <Layout>
                 <MonthlyIndicators />
+              </Layout>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/ward-devices"
+          element={
+            <ProtectedRoute>
+              <Layout>
+                <WardDevices />
               </Layout>
             </ProtectedRoute>
           }
