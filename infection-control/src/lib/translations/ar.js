@@ -1612,4 +1612,13 @@ export const ar = {
   "patients with a catheter still in": "مرضى للحين عليهم قسطرة",
   "No patients with a catheter to follow up.": "لا يوجد مرضى عليهم قسطرة للمتابعة.",
   "Catheter removed": "تمت إزالة القسطرة",
+  "Monthly SSI sheet": "كشف العمليات الشهري (SSI)",
+  "operations": "عملية",
+  "Follow-ups done": "المتابعات المنجزة",
+  "overdue": "متأخرة",
+  "Procedure": "العملية",
+  "Date of surgery": "تاريخ العملية",
+  "Doctor": "الطبيب",
+  "No operations in this month.": "لا توجد عمليات في هذا الشهر.",
+  "Operations are counted in the month of the surgery, whatever their status now. ✔ done · ✘ overdue · … due soon · · not due yet. SSI rate = SSI ÷ operations × 100.": "العمليات تنحسب في شهر العملية مهما كانت حالتها الحين. ✔ تمت · ✘ متأخرة · … قريب موعدها · · ما جا موعدها. معدل SSI = عدد SSI ÷ العمليات × 100.",
 };
