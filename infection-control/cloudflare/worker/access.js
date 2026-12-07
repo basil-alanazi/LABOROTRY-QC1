@@ -57,16 +57,15 @@ function materialAllowed(q, session) {
   return false;
 }
 
-// Ward follow-up of ICU devices: a staff account of the Male / Female Ward
+// Ward follow-up of ICU urinary catheters: a staff account of the Male / Female Ward
 // sees the ICU patients transferred to its own ward (a short list of
 // columns) and may only fill in the device removal dates.
 const WARD_DEPTS = new Set(["MW", "FW"]);
 const WARD_READ_COLS = new Set([
   "id", "patient_name", "mrn", "icu_type", "unit_admission_date", "date_of_discharge", "current_status", "transferred_to",
-  "urinary_catheter_insertion", "urinary_catheter_removed", "central_line_insertion", "central_line_removed",
-  "ventilator_insertion", "ventilator_removed", "deleted",
+  "urinary_catheter_insertion", "urinary_catheter_removed", "deleted",
 ]);
-const WARD_WRITE_COLS = new Set(["urinary_catheter_removed", "central_line_removed", "ventilator_removed"]);
+const WARD_WRITE_COLS = new Set(["urinary_catheter_removed"]); // only the urinary catheter is followed up on the ward
 function wardDevicesAllowed(q, session) {
   const ward = String(session?.department || "").trim().toUpperCase();
   if (!WARD_DEPTS.has(ward) || eqValue(q, "transferred_to") !== ward) return false;
