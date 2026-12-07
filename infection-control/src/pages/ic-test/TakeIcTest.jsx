@@ -38,6 +38,7 @@ export default function TakeIcTest() {
   const answersRef = useRef({});
   const [, setTick] = useState(0); // re-render after choosing an answer
   const leftRef = useRef(0);
+  const reasonsRef = useRef([]); // how the person left the test (tab / app / closed...)
   const finishingRef = useRef(false);
   const submittedRef = useRef(false); // the server has the answers
   const signatureRef = useRef(null);
@@ -74,13 +75,14 @@ export default function TakeIcTest() {
     }
     answersRef.current = {};
     leftRef.current = 0;
+    reasonsRef.current = [];
     finishingRef.current = false;
     submittedRef.current = false;
     setLeftCount(0);
     setEndedForLeaving(false);
     setTest(data);
     setIndex(0);
-    setSecondsLeft(data.seconds_per_question);
+    setSecondsLeft(data.test_seconds);
     setPhase("running");
   }
 
@@ -91,7 +93,7 @@ export default function TakeIcTest() {
     if (forLeaving) setEndedForLeaving(true);
     setPhase("result");
     for (let tries = 0; tries < 4; tries++) {
-      const { data, error: err } = await api("submit", { attempt_id: test.attempt_id, answers: answersRef.current, left_count: leftRef.current });
+      const { data, error: err } = await api("submit", { attempt_id: test.attempt_id, answers: answersRef.current, left_count: leftRef.current, exit_reasons: reasonsRef.current });
       if (data) {
         submittedRef.current = true;
         setResult(data);
@@ -109,28 +111,28 @@ export default function TakeIcTest() {
   function next() {
     if (!test) return;
     if (index + 1 >= test.questions.length) finishTest();
-    else {
-      setIndex((i) => i + 1);
-      setSecondsLeft(test.seconds_per_question);
-    }
+    else setIndex((i) => i + 1);
   }
   const nextRef = useRef(next);
   nextRef.current = next;
 
-  // Per-question countdown: when it runs out the test moves on by itself.
+  // One countdown for the whole test (10 minutes): when it runs out the
+  // answers given so far are submitted.
   useEffect(() => {
     if (phase !== "running") return;
     const id = setInterval(() => {
       setSecondsLeft((s) => {
         if (s <= 1) {
-          setTimeout(() => nextRef.current(), 0);
+          reasonsRef.current = [...reasonsRef.current, "time_up"];
+          setTimeout(() => finishTest(), 0);
           return 0;
         }
         return s - 1;
       });
     }, 1000);
     return () => clearInterval(id);
-  }, [phase, index]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [phase]);
 
   // Leaving the test counts: switching app or tab, split screen / pop-up
   // window (the page loses focus), locking the phone, or the back button.
@@ -138,19 +140,20 @@ export default function TakeIcTest() {
   useEffect(() => {
     if (phase !== "running") return;
     let lastLeave = 0;
-    function left() {
+    function left(reason) {
       const now = Date.now();
       if (now - lastLeave < 1500) return; // one leave can fire several events
       lastLeave = now;
+      reasonsRef.current = [...reasonsRef.current, reason];
       leftRef.current += 1;
       setLeftCount(leftRef.current);
       if (leftRef.current >= MAX_LEAVES) finishTest(true);
     }
-    const onVis = () => document.visibilityState === "hidden" && left();
-    const onFs = () => !document.fullscreenElement && left();
+    const onVis = () => document.visibilityState === "hidden" && left("tab_hidden");
+    const onFs = () => !document.fullscreenElement && left("fullscreen_exit");
     const fsAtStart = !!document.fullscreenElement;
     if (fsAtStart) document.addEventListener("fullscreenchange", onFs);
-    const onBlur = () => left();
+    const onBlur = () => left("window_blur");
     const onUnload = (e) => {
       e.preventDefault();
       e.returnValue = "";
@@ -158,7 +161,7 @@ export default function TakeIcTest() {
     history.pushState({ icTest: true }, "");
     const onPop = () => {
       history.pushState({ icTest: true }, "");
-      left();
+      left("back_button");
     };
     // Closing the tab / browser: send the answers given so far, so the test
     // is submitted (and counted) even though the page is gone.
@@ -167,7 +170,7 @@ export default function TakeIcTest() {
       // closing page, and the server ignores a second submit anyway.
       if (submittedRef.current || !test) return;
       finishingRef.current = true;
-      const body = JSON.stringify({ attempt_id: test.attempt_id, answers: answersRef.current, left_count: leftRef.current + 1 });
+      const body = JSON.stringify({ attempt_id: test.attempt_id, answers: answersRef.current, left_count: leftRef.current + 1, exit_reasons: [...reasonsRef.current, "page_closed"] });
       navigator.sendBeacon?.("/api/ic-test/submit", new Blob([body], { type: "application/json" }));
     };
     const block = (e) => e.preventDefault();
@@ -285,7 +288,7 @@ export default function TakeIcTest() {
         {!locked && phase === "intro" && (
           <div className="mt-5 flex flex-col items-center gap-3">
             <p className="text-center text-sm text-slate-600">
-              This test has {info.set.questions} questions, shown one at a time. You have {info.seconds_per_question} seconds for each question and cannot go back.
+              This test has {info.set.questions} questions, shown one at a time. You have {Math.round((info.test_seconds || 600) / 60)} minutes for the whole test and cannot go back.
             </p>
             <ul className="list-disc ps-5 text-start text-xs text-red-600">
               <li>Once you press Start, your attempt is used — closing or reloading the page does not give a new one.</li>
@@ -305,9 +308,9 @@ export default function TakeIcTest() {
               <span>
                 Question {index + 1} / {total}
               </span>
-              <span className={`flex items-center gap-1 ${secondsLeft <= 10 ? "text-red-600" : ""}`}>
+              <span className={`flex items-center gap-1 ${secondsLeft <= 60 ? "text-red-600" : ""}`}>
                 <Clock className="h-4 w-4" />
-                {secondsLeft}s
+                {Math.floor(secondsLeft / 60)}:{String(secondsLeft % 60).padStart(2, "0")}
               </span>
             </div>
             <div className="relative overflow-hidden rounded-xl border border-slate-200 p-4">
