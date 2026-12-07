@@ -13,13 +13,9 @@ const WARDS = [
   ["MW", "Male Ward"],
   ["FW", "Female Ward"],
 ];
-const COLS =
-  "id,patient_name,mrn,icu_type,unit_admission_date,date_of_discharge,current_status,transferred_to,urinary_catheter_insertion,urinary_catheter_removed,central_line_insertion,central_line_removed,ventilator_insertion,ventilator_removed,deleted";
-const DEVICES = [
-  ["urinary_catheter", "Urinary catheter"],
-  ["central_line", "Central line"],
-  ["ventilator", "Ventilator"],
-];
+const COLS = "id,patient_name,mrn,icu_type,unit_admission_date,date_of_discharge,current_status,transferred_to,urinary_catheter_insertion,urinary_catheter_removed,deleted";
+// Only the urinary catheter is followed up on the ward.
+const DEVICES = [["urinary_catheter", "Urinary catheter"]];
 const DAY = 86400000;
 const daysBetween = (a, b) => Math.max(1, Math.round((Date.parse(b) - Date.parse(a)) / DAY));
 
@@ -73,9 +69,9 @@ export default function WardDevices() {
   return (
     <div className="flex flex-col gap-4">
       <div>
-        <h1 className="text-xl font-bold text-slate-800">{t("ICU devices — ward follow-up")}</h1>
+        <h1 className="text-xl font-bold text-slate-800">{t("ICU urinary catheters — ward follow-up")}</h1>
         <p className="text-sm text-slate-500">
-          {t("Patients transferred from the ICU to this ward with a device still in. Enter the date the device was removed — the device days keep counting until then.")}
+          {t("Patients transferred from the ICU to this ward with a urinary catheter still in. Enter the date the catheter was removed — the catheter days keep counting until then.")}
         </p>
       </div>
 
@@ -92,7 +88,7 @@ export default function WardDevices() {
           <span className="rounded-lg bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-600">{t(WARDS.find(([k]) => k === ward)?.[1])}</span>
         )}
         <span className={`rounded-full px-3 py-1 text-xs font-semibold ${openCount ? "bg-amber-100 text-amber-800" : "bg-emerald-100 text-emerald-800"}`}>
-          {openCount} {t("patients with a device still in")}
+          {openCount} {t("patients with a catheter still in")}
         </span>
         <label className="ms-auto flex items-center gap-1.5 text-xs text-slate-600">
           <input type="checkbox" checked={showDone} onChange={(e) => setShowDone(e.target.checked)} />
@@ -105,7 +101,7 @@ export default function WardDevices() {
       <div className="flex flex-col gap-3">
         {loading && <p className="p-6 text-center text-sm text-slate-400">{t("Loading...")}</p>}
         {!loading && list.length === 0 && (
-          <p className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-400">{t("No patients with a device to follow up.")}</p>
+          <p className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-400">{t("No patients with a catheter to follow up.")}</p>
         )}
         {list.map((p) => (
           <div key={p.id} className={`rounded-2xl border bg-white p-4 shadow-sm ${open(p) ? "border-amber-200" : "border-slate-200"}`}>
@@ -120,7 +116,7 @@ export default function WardDevices() {
               {!open(p) && (
                 <span className="flex items-center gap-1 text-xs font-semibold text-emerald-700">
                   <CheckCircle2 className="h-3.5 w-3.5" />
-                  {t("All devices removed")}
+                  {t("Catheter removed")}
                 </span>
               )}
             </div>

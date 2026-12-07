@@ -1607,4 +1607,9 @@ export const ar = {
   "To which ward?": "تحوّل لأي جناح؟",
   "Ward the patient went to — that ward then enters the device removal dates": "الجناح اللي راح له المريض — والجناح يكتب تاريخ إزالة الجهاز",
   "Male Ward": "جناح الرجال",
+  "ICU urinary catheters — ward follow-up": "قسطرة مرضى العناية — متابعة الجناح",
+  "Patients transferred from the ICU to this ward with a urinary catheter still in. Enter the date the catheter was removed — the catheter days keep counting until then.": "المرضى المحولين من العناية لهذا الجناح وعليهم قسطرة بولية. اكتب تاريخ إزالة القسطرة — أيام القسطرة تستمر تنحسب لين هذا التاريخ.",
+  "patients with a catheter still in": "مرضى للحين عليهم قسطرة",
+  "No patients with a catheter to follow up.": "لا يوجد مرضى عليهم قسطرة للمتابعة.",
+  "Catheter removed": "تمت إزالة القسطرة",
 };
