@@ -1634,4 +1634,5 @@ export const ar = {
   "Pain / tenderness": "ألم / حساسية",
   "Wound dehiscence": "انفتاح الجرح",
   "Possible SSI": "اشتباه SSI",
+  "Scanned paper form": "النموذج الورقي الممسوح",
 };
