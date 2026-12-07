@@ -52,29 +52,14 @@ function stayOf(p) {
   if (end <= start) end = start + 1;
   return [start, end];
 }
-// Device days only count while the patient is in the unit: a device put in
-// before the unit admission starts counting on the admission day, and one
-// removed after the patient left stops on the day they left.
 function deviceOf(p, ins, rem) {
-  let start = toDay(p[ins]);
+  const start = toDay(p[ins]);
   if (start == null) return null;
   const stay = stayOf(p);
   let end = toDay(p[rem]);
   if (end == null) end = stay ? stay[1] : todayDay() + 1;
   if (end <= start) end = start + 1;
-  if (!stay) return [start, end];
-  const s = Math.max(start, stay[0]);
-  const e = Math.min(end, stay[1]);
-  if (e > s) return [s, e];
-  // Put in / taken out on the admission or discharge day itself: still one
-  // device day, if the device dates touch the stay at all.
-  const lastStayDay = stay[1] - 1;
-  const devLast = toDay(p[rem]) ?? start;
-  if (start <= lastStayDay + 1 && devLast >= stay[0]) {
-    const day = Math.min(Math.max(start, stay[0]), lastStayDay);
-    return [day, day + 1];
-  }
-  return null;
+  return [start, end];
 }
 
 const DEVICES = {
