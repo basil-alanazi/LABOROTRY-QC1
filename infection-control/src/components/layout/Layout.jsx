@@ -34,7 +34,7 @@ import {
 import { useAuth } from "../../lib/auth.jsx";
 import { useLanguage } from "../../lib/i18n.jsx";
 import { supabase } from "../../lib/supabaseClient";
-import { ALERT_LOOKBACK_DAYS, addDays, overdueFollowUps, todayIso } from "../../pages/hai/ssiFollowUp";
+import { ALERT_LOOKBACK_DAYS, addDays, overdueFollowUps, todayIso, unseenOverdue } from "../../pages/hai/ssiFollowUp";
 import rabiaLogo from "../../assets/rabia-logo.jpg";
 
 const linkClass = ({ isActive }) =>
@@ -94,15 +94,17 @@ export default function Layout({ children }) {
         .select("id,date_of_procedure,date_of_discharge,follow_up_duration,follow_ups,deleted")
         .eq("deleted", false)
         .gte("date_of_procedure", since);
-      if (!cancelled) setOverdueFollowUpCount(overdueFollowUps(data ?? []).length);
+      if (!cancelled) setOverdueFollowUpCount(unseenOverdue(overdueFollowUps(data ?? []), session?.username).length);
     }
     loadOverdue();
     const interval = setInterval(loadOverdue, 30 * 60 * 1000);
+    window.addEventListener("ic-alerts-seen", loadOverdue);
     return () => {
       cancelled = true;
       clearInterval(interval);
+      window.removeEventListener("ic-alerts-seen", loadOverdue);
     };
-  }, [isAdmin]);
+  }, [isAdmin, session?.username]);
 
   // Sidebar, grouped by area so the ~16 pages are quick to scan. A group
   // only shows when the account can see at least one page in it.
