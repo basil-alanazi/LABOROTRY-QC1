@@ -34,19 +34,9 @@ function formatMonthLabel(dateStr) {
 }
 // Most recent date first; blank dates sink to the bottom rather than
 // being scattered in with dated ones.
+// Lists show the record entered last at the top.
 const newestFirst = (a, b) => String(b.created_at || "").localeCompare(String(a.created_at || "")) || String(a.id).localeCompare(String(b.id));
 
-function byDateDesc(dateField) {
-  return (a, b) => {
-    const da = a[dateField] ? new Date(a[dateField]).getTime() : null;
-    const db = b[dateField] ? new Date(b[dateField]).getTime() : null;
-    if (da === null && db === null) return newestFirst(a, b);
-    if (da === null) return 1;
-    if (db === null) return -1;
-    // Same date: the record added last comes first, so the order never shuffles.
-    return db - da || newestFirst(a, b);
-  };
-}
 
 // The Status filter only ever offers Admitted/Discharged/All — "Discharged"
 // is really "no longer admitted", so it also catches transferred, referred,
@@ -391,7 +381,7 @@ export default function HaiSurveillance() {
       .filter((p) => activeIcuTypes.includes(p.icu_type))
       .filter((p) => !term || (p.mrn || "").toLowerCase().includes(term))
       .slice()
-      .sort(byDateDesc("unit_admission_date"))
+      .sort(newestFirst)
       .sort(byUpdatedInSehaLast);
   }, [visiblePatients, activeIcuTypes, mrnSearch]);
   // VAE Monitoring isn't split by Adult/Pediatric sub-tab, but a scoped
@@ -408,7 +398,7 @@ export default function HaiSurveillance() {
       .filter((c) => heldRowIds.has(c.id) || matchesStatusFilter(c.current_status, statusFilter))
       .filter((c) => !term || (c.mrn || "").toLowerCase().includes(term))
       .slice()
-      .sort(byDateDesc("date_of_procedure"))
+      .sort(newestFirst)
       .sort(byUpdatedInSehaLast);
   }, [ssiCases, statusFilter, mrnSearch, heldRowIds]);
 
