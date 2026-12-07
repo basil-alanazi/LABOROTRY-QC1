@@ -196,3 +196,17 @@ export function mdroSummary(isolates, months) {
   }
   return [...by.values()].sort((a, b) => b.total - a.total);
 }
+
+// One patient's days inside one month (for the monthly ICU sheet): stay days
+// and each device's days, counted the same way as the report.
+export function patientMonth(p, mk) {
+  const stay = stayOf(p);
+  const out = { patientDays: stay ? overlap(stay[0], stay[1], mk) : 0, fromBefore: false, stillIn: !p.date_of_discharge };
+  if (stay) out.fromBefore = stay[0] < monthRange(mk)[0];
+  for (const [ev, [ins, rem]] of Object.entries(DEVICES)) {
+    const dv = deviceOf(p, ins, rem);
+    out[ev] = dv ? overlap(dv[0], dv[1], mk) : 0;
+  }
+  out.present = out.patientDays > 0 || out.CAUTI > 0 || out.CLABSI > 0 || out.VAE > 0;
+  return out;
+}
