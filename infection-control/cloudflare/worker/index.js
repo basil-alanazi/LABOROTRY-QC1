@@ -15,6 +15,7 @@ import { signToken, verifyToken, sha256Hex, checkStored, storedFromSha, isShaHex
 import { checkAccess, kitchenScoped } from "./access.js";
 import { hideBundleStamps, stampBundleWrite } from "./bundleStamp.js";
 import { handleIcTest } from "./ictest.js";
+import { readYaminSsiDashboard } from "./yaminSsiDashboard.js";
 
 const JSON_HEADERS = { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" };
 
@@ -64,7 +65,7 @@ async function getSession(request, env, token = bearerToken(request)) {
   const claims = await verifyToken(token, env.SESSION_SECRET);
   if (!claims) return null;
   const row = await env.DB.prepare(
-    `SELECT role, active, can_view_employee_health, employee_health_scope, password_hash,
+    `SELECT role, active, username, must_change_password, can_view_employee_health, employee_health_scope, password_hash,
             can_view_hai_surveillance, can_view_ic_rounds, can_submit_ic_rounds,
             can_view_nursing_rounds, can_submit_nursing_rounds, can_view_quality_rounds, can_submit_quality_rounds, hai_scope, department
        FROM users WHERE id = ?`
@@ -77,6 +78,8 @@ async function getSession(request, env, token = bearerToken(request)) {
   return {
     ...claims,
     role: row.role,
+    username: row.username,
+    mustChangePassword: on(row.must_change_password),
     department: row.department || "",
     empHealth: row.can_view_employee_health === 1 || row.can_view_employee_health === true,
     empScope: row.employee_health_scope || null,
@@ -569,6 +572,9 @@ export default {
         return res;
       }
       if (pathname === "/api/auth/me" && request.method === "GET") return await handleMe(session, env);
+      if (pathname === "/api/reports/yamin-ssi" && request.method === "GET") {
+        return json({ data: await readYaminSsiDashboard(env.DB, session, url.searchParams.get("year")), error: null });
+      }
       if (pathname === "/api/db" && request.method === "POST") {
         const res = await handleDb(request, env, session);
         // Accounts signed in before files needed a cookie get one on their next request.

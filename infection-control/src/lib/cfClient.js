@@ -251,6 +251,7 @@ export function createCloudflareClient() {
           body: JSON.stringify(body || {}),
         });
       },
+      yaminSsiDashboard: (year, signal) => call(`/api/reports/yamin-ssi?year=${encodeURIComponent(year)}`, { signal }),
       hasToken: () => !!getToken(),
     },
   };
