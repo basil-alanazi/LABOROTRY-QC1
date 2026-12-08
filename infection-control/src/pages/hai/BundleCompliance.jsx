@@ -5,7 +5,7 @@ import { useLanguage } from "../../lib/i18n.jsx";
 import { fetchAllRows } from "../../lib/fetchAll";
 import { fmtDate } from "../../lib/dates";
 import { MONTH_NAMES, periodMonths } from "./haiStats.js";
-import { BUNDLE_TARGET, DAILY_BUNDLES, bundleCompliance, bundleKpis, complianceTone, previousMonths, ssiCompliance, ssiKpis } from "./bundleStats.js";
+import { BUNDLE_TARGET, DAILY_BUNDLES, bundleCompliance, bundleKpis, complianceTone, previousMonths, ssiCompliance, ssiKpis, wardOfForm } from "./bundleStats.js";
 
 const monthLabel = (mk) => MONTH_NAMES[Number(mk.slice(5, 7)) - 1];
 const show = (p) => (p == null ? "—" : `${p}%`);
@@ -31,11 +31,13 @@ export default function BundleCompliance({ bundleType, onPick, version }) {
   }, [forms, months]);
 
   const ssi = useMemo(() => (forms ? ssiCompliance(forms.filter((f) => f.bundle_type === "ssi_bundle"), months) : null), [forms, months]);
+  const wardSsi = useMemo(() => (forms ? ssiCompliance(forms.filter((f) => f.bundle_type === "ward_surgery"), months) : null), [forms, months]);
   const cfg = DAILY_BUNDLES.find((b) => b.key === bundleType);
   const kpi = useMemo(() => {
     if (!forms) return null;
     const prev = previousMonths(months);
     if (bundleType === "ssi_bundle") return ssiKpis(forms.filter((f) => f.bundle_type === "ssi_bundle"), months, prev);
+    if (bundleType === "ward_surgery") return ssiKpis(forms.filter((f) => f.bundle_type === "ward_surgery"), months, prev, wardOfForm);
     const c = DAILY_BUNDLES.find((b) => b.key === bundleType);
     return c ? bundleKpis(forms.filter((f) => f.bundle_type === c.key), c, months, prev) : null;
   }, [forms, months, bundleType]);
@@ -75,7 +77,7 @@ export default function BundleCompliance({ bundleType, onPick, version }) {
         <p className="text-center text-sm text-slate-400">{t("Loading...")}</p>
       ) : (
         <>
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
             <button
               type="button"
               onClick={() => onPick("ssi_bundle")}
@@ -85,6 +87,17 @@ export default function BundleCompliance({ bundleType, onPick, version }) {
               <span className={`rounded-full px-2 py-0.5 text-lg font-bold ${complianceTone(ssi.total.pct)}`}>{show(ssi.total.pct)}</span>
               <span className="text-[11px] text-slate-400">
                 {ssi.total.ok} / {ssi.total.forms} {t("operations compliant")}
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => onPick("ward_surgery")}
+              className={`flex flex-col items-start gap-1 rounded-xl border p-3 text-start ${bundleType === "ward_surgery" ? "border-teal-500 ring-1 ring-teal-500" : "border-slate-200 hover:bg-slate-50"}`}
+            >
+              <span className="text-xs text-slate-500">{t("Ward Surgery (MW / FW)")}</span>
+              <span className={`rounded-full px-2 py-0.5 text-lg font-bold ${complianceTone(wardSsi.total.pct)}`}>{show(wardSsi.total.pct)}</span>
+              <span className="text-[11px] text-slate-400">
+                {wardSsi.total.ok} / {wardSsi.total.forms} {t("operations compliant")}
               </span>
             </button>
             {DAILY_BUNDLES.map((b) => {
@@ -106,7 +119,7 @@ export default function BundleCompliance({ bundleType, onPick, version }) {
             })}
           </div>
 
-          {kpi && <BundleKpis kpi={kpi} ssi={bundleType === "ssi_bundle"} t={t} />}
+          {kpi && <BundleKpis kpi={kpi} ssi={bundleType === "ssi_bundle" || bundleType === "ward_surgery"} byWard={bundleType === "ward_surgery"} t={t} />}
 
           {cur && (
             <div className="flex flex-col gap-3">
@@ -180,20 +193,21 @@ export default function BundleCompliance({ bundleType, onPick, version }) {
             </div>
           )}
           {bundleType === "ssi_bundle" && <SsiDetails ssi={ssi} months={months} multi={multi} periodName={periodName} t={t} />}
-          {!cur && bundleType !== "ssi_bundle" && <p className="text-xs text-slate-400">{t("Pick one of the device bundles above to see its details.")}</p>}
+          {bundleType === "ward_surgery" && <SsiDetails ssi={wardSsi} months={months} multi={multi} periodName={periodName} t={t} title="Ward Surgery (MW / FW)" />}
+          {!cur && bundleType !== "ssi_bundle" && bundleType !== "ward_surgery" && <p className="text-xs text-slate-400">{t("Pick one of the device bundles above to see its details.")}</p>}
         </>
       )}
     </div>
   );
 }
 
-function SsiDetails({ ssi, months, multi, periodName, t }) {
+function SsiDetails({ ssi, months, multi, periodName, t, title = "SSI Care Bundle" }) {
   const [open, setOpen] = useState(false);
   const c = (k) => [...ssi.rows.map((r) => r[k]), ...(multi ? [ssi.total[k]] : [])];
   return (
     <div className="flex flex-col gap-3">
       <h3 className="text-sm font-semibold text-slate-700">
-        {t("SSI Care Bundle")} — {periodName}
+        {t(title)} — {periodName}
       </h3>
       <Table
         head={["", ...months.map(monthLabel), ...(multi ? [t("Total")] : [])]}
@@ -241,14 +255,14 @@ function SsiDetails({ ssi, months, multi, periodName, t }) {
 }
 
 // KPIs of the bundle in view and, in plain words, where the problems are.
-function BundleKpis({ kpi, ssi, t }) {
+function BundleKpis({ kpi, ssi, byWard, t }) {
   const trend = kpi.pct != null && kpi.prevPct != null ? Math.round((kpi.pct - kpi.prevPct) * 10) / 10 : null;
   const problems = [];
   if (kpi.documented != null && kpi.documented < 100)
     problems.push(`${ssi ? t("IPC review finished for") : t("Checks recorded for")} ${kpi.documented}% ${ssi ? t("of operations") : t("of device days")} — ${kpi.rows - kpi.checked} ${ssi ? t("operations not reviewed yet") : t("device days with no check")}.`);
   kpi.misses.slice(0, 3).forEach((m) => problems.push(`${t("Most missed")}: ${t(m.label)} (${m.count} ${t("times")})`));
   const worstUnit = kpi.byUnit.find((u) => u.pct != null && u.pct < BUNDLE_TARGET);
-  if (worstUnit) problems.push(`${ssi ? t("Lowest surgeon") : t("Lowest unit")}: ${worstUnit.name} — ${worstUnit.pct}% (${worstUnit.ok}/${worstUnit.checks})`);
+  if (worstUnit) problems.push(`${byWard ? t("Lowest ward") : ssi ? t("Lowest surgeon") : t("Lowest unit")}: ${worstUnit.name} — ${worstUnit.pct}% (${worstUnit.ok}/${worstUnit.checks})`);
   const worstShift = kpi.byShift.find((u) => u.pct != null && u.pct < BUNDLE_TARGET);
   if (worstShift) problems.push(`${t("Lowest shift")}: ${worstShift.name} — ${worstShift.pct}%`);
   if (trend != null && trend < 0) problems.push(`${t("Compliance dropped")} ${Math.abs(trend)}% ${t("from the previous period")}.`);
@@ -290,7 +304,7 @@ function BundleKpis({ kpi, ssi, t }) {
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           {kpi.byUnit.length > 0 && (
             <Table
-              head={[ssi ? t("Surgeon") : t("Unit"), t("Compliant / checks"), "%"]}
+              head={[byWard ? t("Ward") : ssi ? t("Surgeon") : t("Unit"), t("Compliant / checks"), "%"]}
               rows={kpi.byUnit.map((u) => [u.name, `${u.ok} / ${u.checks}`, <Pct key={u.name} p={u.pct} />])}
             />
           )}

@@ -88,10 +88,21 @@ export default function SectionedFormModal({ config, record, onSave, onCancel })
               <input className="input-cell" value={form.header.nationality ?? ""} onChange={(e) => setHeader("nationality", e.target.value)} />
             </label>
             <label className="flex flex-col gap-1 text-xs text-slate-500">
-              {t("Department")}
-              <input className="input-cell" value={form.header.department ?? ""} onChange={(e) => setHeader("department", e.target.value)} />
+              {t(config.wardSelect ? "Ward" : "Department")}
+              {config.wardSelect ? (
+                <select className="input-cell" value={form.header.department ?? ""} onChange={(e) => setHeader("department", e.target.value)}>
+                  <option value="">{t("Select")}</option>
+                  {config.wardSelect.map((w) => (
+                    <option key={w} value={w}>
+                      {t(w)}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <input className="input-cell" value={form.header.department ?? ""} onChange={(e) => setHeader("department", e.target.value)} />
+              )}
             </label>
-            {config.key === "ssi_bundle" && (
+            {(config.key === "ssi_bundle" || config.key === "ward_surgery") && (
               <label className="flex flex-col gap-1 text-xs text-slate-500">
                 {t("Date of surgery")}
                 <DateInput className="input-cell" value={form.header.surgery_date ?? ""} onChange={(e) => setHeader("surgery_date", e.target.value)} />

@@ -22,7 +22,7 @@ const ALL_TYPES = [...BUNDLE_TYPES, ...SECTIONED_FORMS];
 
 // Where a form stands, so finished ones look different in the list.
 function formStatus(row, bundleType, config) {
-  if (bundleType === "ssi_bundle") {
+  if (bundleType === "ssi_bundle" || bundleType === "ward_surgery") {
     const st = ssiIpcStatus(row);
     if (st === "yes") return "done";
     return st === "no" ? "no" : "partial";
@@ -116,7 +116,7 @@ export default function CareBundles() {
   // the month of their daily rows (or when the form was made).
   const inMonth = (r, mk) => {
     if (!mk) return true;
-    if (bundleType === "ssi_bundle") return String(r.header?.surgery_date || "").slice(0, 7) === mk;
+    if (bundleType === "ssi_bundle" || bundleType === "ward_surgery") return String(r.header?.surgery_date || "").slice(0, 7) === mk;
     if (r.header?.month) return r.header.month === mk;
     const rows = r.daily_rows ?? [];
     if (rows.length) return rows.some((d) => String(d.date || "").slice(0, 7) === mk);
@@ -127,7 +127,7 @@ export default function CareBundles() {
     let list = rows.filter((r) => inMonth(r, listMonth));
     if (q) list = list.filter((r) => (r.header?.patient_name || "").toLowerCase().includes(q) || (r.header?.file_no || "").toLowerCase().includes(q));
     // SSI bundle forms are listed by date of surgery, newest first.
-    if (bundleType !== "ssi_bundle") return list;
+    if (bundleType !== "ssi_bundle" && bundleType !== "ward_surgery") return list;
     return [...list].sort((a, b) => String(b.header?.surgery_date || "").localeCompare(String(a.header?.surgery_date || "")));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rows, search, bundleType, listMonth]);
@@ -209,7 +209,7 @@ export default function CareBundles() {
               <th className="border-b border-slate-200 px-3 py-2 text-start font-medium">{t("Patient Name")}</th>
               <th className="border-b border-slate-200 px-3 py-2 text-start font-medium">{t("Patient File No")}</th>
               <th className="border-b border-slate-200 px-3 py-2 text-start font-medium">{t("Department")}</th>
-              <th className="border-b border-slate-200 px-3 py-2 text-start font-medium">{bundleType === "ssi_bundle" ? t("Date of surgery") : t("Days recorded")}</th>
+              <th className="border-b border-slate-200 px-3 py-2 text-start font-medium">{bundleType === "ssi_bundle" || bundleType === "ward_surgery" ? t("Date of surgery") : t("Days recorded")}</th>
               <th className="border-b border-slate-200 px-3 py-2 text-start font-medium">{t("Status")}</th>
               <th className="border-b border-slate-200 px-3 py-2 w-20"></th>
             </tr>
@@ -242,7 +242,7 @@ export default function CareBundles() {
                     {row.header?.department || "—"}
                   </td>
                   <td className="cursor-pointer px-3 py-2" onClick={() => setEditing(row)}>
-                    {bundleType === "ssi_bundle" ? fmtDate(row.header?.surgery_date) || "—" : isSectioned ? "—" : (row.daily_rows ?? []).length}
+                    {bundleType === "ssi_bundle" || bundleType === "ward_surgery" ? fmtDate(row.header?.surgery_date) || "—" : isSectioned ? "—" : (row.daily_rows ?? []).length}
                   </td>
                   <td className="cursor-pointer px-3 py-2" onClick={() => setEditing(row)}>
                     {st ? <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${st[1]}`}>{t(st[2])}</span> : "—"}
