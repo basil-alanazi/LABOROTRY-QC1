@@ -56,8 +56,10 @@ function rowsFor(cfg, from, to, fillYes) {
 export function planBundleSync(icu, forms, types, { from, to, fillYes = false } = {}) {
   const fromDay = from ? Date.parse(from + "T00:00:00Z") / DAY : -Infinity;
   const toDay = to ? Date.parse(to + "T00:00:00Z") / DAY : todayDay() + 1;
+  // One form per patient device per month, like the paper sheets.
+  const formMonth = (f) => f.header?.month || String(f.daily_rows?.[0]?.date || f.created_at || "").slice(0, 7);
   const bySurv = new Map();
-  for (const f of forms) if (f.header?.surv_id && !f.deleted) bySurv.set(`${f.bundle_type}|${f.header.surv_id}`, f);
+  for (const f of forms) if (f.header?.surv_id && !f.deleted) bySurv.set(`${f.bundle_type}|${f.header.surv_id}|${formMonth(f)}`, f);
   const inserts = [];
   const updates = [];
   for (const p of icu) {
@@ -71,20 +73,26 @@ export function planBundleSync(icu, forms, types, { from, to, fillYes = false } 
       const b = Math.min(range[1], toDay);
       if (b <= a) continue;
       const cfg = BUNDLE_TYPES.find((x) => x.key === type);
-      const want = rowsFor(cfg, a, b, fillYes);
-      const existing = bySurv.get(`${type}|${p.id}`);
-      if (!existing) {
-        inserts.push({ bundle_type: type, header: header(type, p, ins, rem), insertion_checklist: {}, daily_rows: want, comments: "", staff_name: "", created_by: AUTO_BY, updated_by: AUTO_BY });
-        continue;
+      const byMonth = new Map();
+      for (const r of rowsFor(cfg, a, b, fillYes)) {
+        const mk = r.date.slice(0, 7);
+        if (!byMonth.has(mk)) byMonth.set(mk, []);
+        byMonth.get(mk).push(r);
       }
-      const have = new Set((existing.daily_rows ?? []).map((r) => `${r.date}|${r.shift ?? ""}`));
-      const add = want.filter((r) => !have.has(`${r.date}|${r.shift ?? ""}`));
-      const h = header(type, p, ins, rem);
-      const headerChanged = Object.entries(h).some(([k, v]) => v && !existing.header?.[k]);
-      if (add.length || headerChanged) {
-        const merged = { ...h, ...Object.fromEntries(Object.entries(existing.header ?? {}).filter(([, v]) => v)) };
-        const rows = [...(existing.daily_rows ?? []), ...add];
-        updates.push({ id: existing.id, header: merged, daily_rows: rows });
+      for (const [mk, want] of byMonth) {
+        const h = { ...header(type, p, ins, rem), month: mk };
+        const existing = bySurv.get(`${type}|${p.id}|${mk}`);
+        if (!existing) {
+          inserts.push({ bundle_type: type, header: h, insertion_checklist: {}, daily_rows: want, comments: "", staff_name: "", created_by: AUTO_BY, updated_by: AUTO_BY });
+          continue;
+        }
+        const have = new Set((existing.daily_rows ?? []).map((r) => `${r.date}|${r.shift ?? ""}`));
+        const add = want.filter((r) => !have.has(`${r.date}|${r.shift ?? ""}`));
+        const headerChanged = Object.entries(h).some(([k, v]) => v && !existing.header?.[k]);
+        if (add.length || headerChanged) {
+          const merged = { ...h, ...Object.fromEntries(Object.entries(existing.header ?? {}).filter(([, v]) => v)) };
+          updates.push({ id: existing.id, header: merged, daily_rows: [...(existing.daily_rows ?? []), ...add] });
+        }
       }
     }
   }

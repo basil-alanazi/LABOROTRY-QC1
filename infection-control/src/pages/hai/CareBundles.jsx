@@ -26,6 +26,7 @@ export default function CareBundles() {
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
+  const [listMonth, setListMonth] = useState(new Date().toISOString().slice(0, 7)); // "" = all months
   const [editing, setEditing] = useState(null); // existing record, or {} for new
   const [message, setMessage] = useState(null);
   const [version, setVersion] = useState(0);
@@ -79,13 +80,25 @@ export default function CareBundles() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [bundleType, synced]);
 
+  // The month a form belongs to: SSI by date of surgery; device bundles by
+  // the month of their daily rows (or when the form was made).
+  const inMonth = (r, mk) => {
+    if (!mk) return true;
+    if (bundleType === "ssi_bundle") return String(r.header?.surgery_date || "").slice(0, 7) === mk;
+    if (r.header?.month) return r.header.month === mk;
+    const rows = r.daily_rows ?? [];
+    if (rows.length) return rows.some((d) => String(d.date || "").slice(0, 7) === mk);
+    return String(r.header?.surgery_date || r.created_at || "").slice(0, 7) === mk;
+  };
   const visibleRows = useMemo(() => {
     const q = search.trim().toLowerCase();
-    const list = q ? rows.filter((r) => (r.header?.patient_name || "").toLowerCase().includes(q) || (r.header?.file_no || "").toLowerCase().includes(q)) : rows;
+    let list = rows.filter((r) => inMonth(r, listMonth));
+    if (q) list = list.filter((r) => (r.header?.patient_name || "").toLowerCase().includes(q) || (r.header?.file_no || "").toLowerCase().includes(q));
     // SSI bundle forms are listed by date of surgery, newest first.
     if (bundleType !== "ssi_bundle") return list;
     return [...list].sort((a, b) => String(b.header?.surgery_date || "").localeCompare(String(a.header?.surgery_date || "")));
-  }, [rows, search, bundleType]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rows, search, bundleType, listMonth]);
 
   async function handleSave(form) {
     try {
@@ -142,7 +155,18 @@ export default function CareBundles() {
         </button>
       </div>
 
-      <input className="input w-full max-w-sm" value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t("Search patient name / file #")} />
+      <div className="flex flex-wrap items-center gap-2">
+        <input className="input w-full max-w-sm" value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t("Search patient name / file #")} />
+        <label className="flex items-center gap-1.5 text-xs text-slate-600">
+          {t("Month")}
+          <input type="month" className="input w-40" value={listMonth} onChange={(e) => setListMonth(e.target.value)} />
+        </label>
+        {listMonth && (
+          <button type="button" onClick={() => setListMonth("")} className="text-xs text-teal-700 underline">
+            {t("Show all months")}
+          </button>
+        )}
+      </div>
 
       <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
         <table className="w-full text-sm">
