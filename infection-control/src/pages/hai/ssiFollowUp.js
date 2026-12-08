@@ -76,13 +76,130 @@ export function possibleSsi(c) {
 
 // --- WhatsApp link ----------------------------------------------------------
 // Saudi mobile numbers in any common form (05…, 5…, 9665…, +966…, 009665…).
-export function whatsappLink(mobile) {
+export function whatsappLink(mobile, msg) {
   let d = String(mobile || "").replace(/\D/g, "");
   if (d.startsWith("00")) d = d.slice(2);
   if (d.startsWith("05") && d.length === 10) d = "966" + d.slice(1);
   else if (d.startsWith("5") && d.length === 9) d = "966" + d;
   if (!/^\d{11,15}$/.test(d)) return null;
-  return `https://wa.me/${d}`;
+  return `https://wa.me/${d}${msg ? `?text=${encodeURIComponent(msg)}` : ""}`;
+}
+
+// Follow-up message to the patient, in the patient's language (by
+// nationality): who is writing, get-well wishes, and the SSI symptoms to
+// report. `sender` is the IC user's name.
+const ARABIC = /saudi|yemen|sudan|egypt|syria|jordan|palestin|leban|iraq|kuwait|bahrain|qatar|emirat|uae|oman|morocc|alger|tunis|libya|somali|mauritan|djibout|comor/i;
+const LANG_BY_NATIONALITY = [
+  [ARABIC, "ar"],
+  [/pakistan/i, "ur"],
+  [/bangla/i, "bn"],
+  [/india|nepal/i, "hi"],
+  [/philipp|filip/i, "tl"],
+  [/indones/i, "id"],
+];
+export function patientLanguage(nationality) {
+  const n = String(nationality || "");
+  if (!n.trim()) return "ar";
+  return LANG_BY_NATIONALITY.find(([re]) => re.test(n))?.[1] ?? "en";
+}
+
+export function followUpMessage(c, sender) {
+  const name = String(c.patient_name || "").trim();
+  const me = String(sender || "").replace(/\s*\(.*\)\s*$/, "").trim();
+  const female = /^f/i.test(c.gender || "") || /c\/?s|lscs|cesar|caesar/i.test(c.surgical_procedure_type || "");
+  switch (patientLanguage(c.nationality)) {
+    case "ar":
+      return [
+        `السلام عليكم ${name}،`,
+        `معك ${me}، أخصائي مكافحة العدوى في مستشفى رابية.`,
+        female ? "الحمد لله على سلامتك، وحابين نطمّن عليكِ بعد العملية." : "الحمد لله على سلامتك، وحابين نطمّن عليك بعد العملية.",
+        female ? "هل لاحظتِ أيًّا من التالي في الجرح؟" : "هل لاحظت أيًّا من التالي في الجرح؟",
+        "• احمرار أو تورّم",
+        "• خروج صديد أو إفرازات",
+        "• ألم يزيد مع الوقت",
+        "• حرارة (سخونة)",
+        "• انفتاح الجرح",
+        female ? "نرجو الرد علينا، وإذا عندكِ أي عرض راجعي المستشفى. نتمنى لكِ الصحة والعافية." : "نرجو الرد علينا، وإذا عندك أي عرض راجع المستشفى. نتمنى لك الصحة والعافية.",
+      ].join("\n");
+    case "ur":
+      return [
+        `السلام علیکم ${name}،`,
+        `میں ${me} ہوں، رابیہ ہسپتال میں انفیکشن کنٹرول اسپیشلسٹ۔`,
+        "اللہ کا شکر ہے کہ آپ خیریت سے ہیں۔ ہم آپریشن کے بعد آپ کی خیریت جاننا چاہتے ہیں۔",
+        "کیا آپ نے زخم میں ان میں سے کوئی علامت دیکھی ہے؟",
+        "• سرخی یا سوجن",
+        "• پیپ یا رطوبت کا نکلنا",
+        "• بڑھتا ہوا درد",
+        "• بخار",
+        "• زخم کا کھل جانا",
+        "براہ کرم جواب دیں۔ اگر کوئی علامت ہو تو ہسپتال تشریف لائیں۔ آپ کی صحت کے لیے نیک خواہشات۔",
+      ].join("\n");
+    case "bn":
+      return [
+        `আসসালামু আলাইকুম ${name},`,
+        `আমি ${me}, রাবিয়া হাসপাতালের ইনফেকশন কন্ট্রোল বিশেষজ্ঞ।`,
+        "আলহামদুলিল্লাহ, আপনি সুস্থ আছেন। অপারেশনের পর আমরা আপনার খোঁজ নিতে চাই।",
+        "ক্ষতস্থানে নিচের কোনোটি লক্ষ্য করেছেন কি?",
+        "• লাল হওয়া বা ফোলা",
+        "• পুঁজ বা তরল বের হওয়া",
+        "• বাড়তে থাকা ব্যথা",
+        "• জ্বর",
+        "• ক্ষত খুলে যাওয়া",
+        "অনুগ্রহ করে উত্তর দিন। কোনো লক্ষণ থাকলে হাসপাতালে আসুন। আপনার সুস্বাস্থ্য কামনা করি।",
+      ].join("\n");
+    case "hi":
+      return [
+        `नमस्ते ${name},`,
+        `मैं ${me}, राबिया अस्पताल में इन्फेक्शन कंट्रोल स्पेशलिस्ट।`,
+        "आप सकुशल हैं, इसके लिए भगवान का शुक्र है। ऑपरेशन के बाद हम आपका हाल जानना चाहते हैं।",
+        "क्या आपने घाव में इनमें से कुछ देखा है?",
+        "• लालिमा या सूजन",
+        "• मवाद या स्राव निकलना",
+        "• बढ़ता हुआ दर्द",
+        "• बुखार",
+        "• घाव का खुल जाना",
+        "कृपया जवाब दें। कोई भी लक्षण हो तो अस्पताल आएं। आपके अच्छे स्वास्थ्य की कामना करते हैं।",
+      ].join("\n");
+    case "tl":
+      return [
+        `Magandang araw ${name},`,
+        `Ako si ${me}, Infection Control Specialist sa Rabia Hospital.`,
+        "Salamat sa Diyos at ligtas kayo. Nais lang naming kumustahin kayo pagkatapos ng inyong operasyon.",
+        "Mayroon ba kayong napansin sa sugat?",
+        "• Pamumula o pamamaga",
+        "• Nana o lumalabas na likido",
+        "• Lumalalang sakit",
+        "• Lagnat",
+        "• Pagbuka ng sugat",
+        "Pakisagot po kami. Kung may sintomas, pumunta po sa ospital. Ingat po kayo.",
+      ].join("\n");
+    case "id":
+      return [
+        `Assalamualaikum ${name},`,
+        `Saya ${me}, spesialis pengendalian infeksi di Rumah Sakit Rabia.`,
+        "Alhamdulillah Anda dalam keadaan selamat. Kami ingin menanyakan kabar Anda setelah operasi.",
+        "Apakah Anda melihat salah satu dari ini pada luka?",
+        "• Kemerahan atau bengkak",
+        "• Keluar nanah atau cairan",
+        "• Nyeri yang bertambah",
+        "• Demam",
+        "• Luka terbuka",
+        "Mohon balas pesan ini. Jika ada gejala, silakan datang ke rumah sakit. Semoga sehat selalu.",
+      ].join("\n");
+    default:
+      return [
+        `Hello ${name},`,
+        `This is ${me}, Infection Control Specialist at Rabia Hospital.`,
+        "Thank God you are safe — we would just like to check on you after your operation.",
+        "Have you noticed any of the following at the wound?",
+        "• Redness or swelling",
+        "• Pus or discharge",
+        "• Pain that is getting worse",
+        "• Fever",
+        "• The wound opening",
+        "Please reply to us. If you have any of these, please come to the hospital. Wishing you good health.",
+      ].join("\n");
+  }
 }
 export const WHATSAPP_FROM = "2026-12-01";
 

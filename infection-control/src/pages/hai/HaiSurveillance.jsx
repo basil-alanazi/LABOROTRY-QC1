@@ -7,7 +7,7 @@ import { downloadExcel } from "../../lib/exportExcel";
 import { downloadPdf } from "../../lib/exportPdf";
 import { fetchAllRows } from "../../lib/fetchAll";
 import { fmtDate } from "../../lib/dates";
-import { FOLLOW_UP_LABELS, followUpStatus, overdueFollowUps, addDays, todayIso, possibleSsi, whatsappLink, WHATSAPP_FROM, unseenOverdue, markOverdueSeen } from "./ssiFollowUp";
+import { FOLLOW_UP_LABELS, followUpStatus, overdueFollowUps, addDays, todayIso, possibleSsi, whatsappLink, followUpMessage, WHATSAPP_FROM, unseenOverdue, markOverdueSeen } from "./ssiFollowUp";
 import DateInput from "../../components/DateInput.jsx";
 
 const todayStr = () => new Date().toISOString().slice(0, 10);
@@ -1190,7 +1190,7 @@ export default function HaiSurveillance() {
               </thead>
               <tbody>
                 {possibleSsiCases.map(({ c, hits }) => {
-                  const wa = whatsappLink(c.mobile);
+                  const wa = whatsappLink(c.mobile, followUpMessage(c, session?.displayName || session?.username));
                   return (
                     <tr key={c.id} className="border-t border-slate-100 align-top">
                       <td className="px-3 py-1.5 font-medium text-slate-800">{c.patient_name}</td>
@@ -1553,11 +1553,7 @@ function IcOnlyCells({ isAdmin, record, onFieldChange, onFieldBlurSave, onDobCom
       <td className={`${cellClass} px-1.5 py-0.5`}>
         <div className="flex items-center gap-1">
           <GridText value={record.mobile} onChange={(e) => onFieldChange({ mobile: e.target.value })} onBlur={onFieldBlurSave} disabled={!editing} className={`min-w-[6rem] ${dischargeBg}`} />
-          {record.date_of_procedure >= WHATSAPP_FROM && whatsappLink(record.mobile) && (
-            <a href={whatsappLink(record.mobile)} target="_blank" rel="noreferrer" title="WhatsApp" className="shrink-0 rounded-md bg-emerald-600 p-1 text-white hover:bg-emerald-700">
-              <MessageCircle className="h-3.5 w-3.5" />
-            </a>
-          )}
+          {record.date_of_procedure >= WHATSAPP_FROM && whatsappLink(record.mobile) && <PatientWhatsApp record={record} />}
         </div>
       </td>
       <td className={`${cellClass} px-1.5 py-0.5`}><GridText value={record.nationality} onChange={(e) => onFieldChange({ nationality: e.target.value })} onBlur={onFieldBlurSave} disabled={!editing} className={`min-w-[5.5rem] ${dischargeBg}`} /></td>
@@ -2599,5 +2595,17 @@ function Field({ label, children }) {
       <span className="font-medium text-slate-600">{label}</span>
       {children}
     </label>
+  );
+}
+
+// WhatsApp button with the follow-up message in the patient's language,
+// signed with the name of the IC user who sends it.
+function PatientWhatsApp({ record }) {
+  const { session } = useAuth();
+  const href = whatsappLink(record.mobile, followUpMessage(record, session?.displayName || session?.username));
+  return (
+    <a href={href} target="_blank" rel="noreferrer" title="WhatsApp" className="shrink-0 rounded-md bg-emerald-600 p-1 text-white hover:bg-emerald-700">
+      <MessageCircle className="h-3.5 w-3.5" />
+    </a>
   );
 }
