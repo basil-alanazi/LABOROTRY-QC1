@@ -36,6 +36,7 @@ import { useLanguage } from "../../lib/i18n.jsx";
 import { supabase } from "../../lib/supabaseClient";
 import { ALERT_LOOKBACK_DAYS, addDays, overdueFollowUps, todayIso, unseenOverdue } from "../../pages/hai/ssiFollowUp";
 import rabiaLogo from "../../assets/rabia-logo.jpg";
+import { canOpenSsiCharts } from "../../lib/ssiChartsAccess.js";
 
 const linkClass = ({ isActive }) =>
   `flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
@@ -125,6 +126,7 @@ export default function Layout({ children }) {
         isAdmin && { to: "/hai-report", icon: BarChart3, label: "HAI Report & Statistics" },
         isAdmin && { to: "/monthly-sheets", icon: CalendarDays, label: "Monthly Surveillance Sheets" },
         canViewHaiSurveillance && !(session?.haiScope && !isAdmin) && { to: "/hai-monthly-indicators", icon: Dna, label: "Monthly IPC Indicator" },
+        canOpenSsiCharts(session, supabase) && { to: "/ssi-charts", icon: BarChart3, label: "SSI Charts" },
         canViewHaiSurveillance && { to: "/hai-care-bundles", icon: ClipboardList, label: "IPC Care Bundles" },
         (isAdmin || ["MW", "FW"].includes(String(session?.department || "").trim().toUpperCase())) && {
           to: "/ward-devices",

@@ -7,16 +7,17 @@ const CHECKLIST = [
   "hair_removal_appropriate", "glucose_control", "normothermia", "antiseptic_solution",
 ];
 
-function auditStatus(serialized) {
+function auditReview(serialized) {
   const sections = JSON.parse(serialized || "[]");
-  if (!Array.isArray(sections)) return "pending";
+  if (!Array.isArray(sections)) return { status: "pending", answers: CHECKLIST.map(() => undefined) };
   const review = sections.find((s) => CHECKLIST.some((k) => Object.hasOwn(s?.checklist ?? {}, k))) ?? sections[4];
   const answers = CHECKLIST.map((k) => review?.checklist?.[k]?.value);
   if (review?.fields?.overall_compliance === "no" || answers.includes("no") || answers.includes("not_documented")) {
-    return "noncompliant";
+    return { status: "noncompliant", answers };
   }
-  return answers.includes("yes") && answers.every((x) => x === "yes" || x === "na")
+  const status = answers.includes("yes") && answers.every((x) => x === "yes" || x === "na")
     ? "compliant" : "pending";
+  return { status, answers };
 }
 
 export async function readYaminSsiDashboard(db, session, yearParam) {
@@ -53,6 +54,7 @@ export async function readYaminSsiDashboard(db, session, yearParam) {
 
   const months = monthKeys(year).map((month) => ({
     month, operations: 0, flagged: 0, unclassified: 0, compliant: 0, noncompliant: 0, pending: 0,
+    checks: CHECKLIST.map((key) => ({ key, blank: 0, notDocumented: 0, no: 0 })),
   }));
   const byMonth = new Map(months.map((m) => [m.month, m]));
   for (const { month, procedure_type, operations, flagged } of surgeryResult.results) {
@@ -66,7 +68,14 @@ export async function readYaminSsiDashboard(db, session, yearParam) {
   }
   for (const { month, sections } of bundleResult.results) {
     const row = byMonth.get(month);
-    if (row) row[auditStatus(sections)]++;
+    if (!row) continue;
+    const { status, answers } = auditReview(sections);
+    row[status]++;
+    answers.forEach((value, i) => {
+      if (value === "no") row.checks[i].no++;
+      else if (value === "not_documented") row.checks[i].notDocumented++;
+      else if (value !== "yes" && value !== "na") row.checks[i].blank++;
+    });
   }
   return { year, months };
 }
