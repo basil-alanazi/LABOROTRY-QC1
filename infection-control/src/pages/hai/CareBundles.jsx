@@ -11,12 +11,41 @@ import CareBundleFormModal from "../../components/hai/CareBundleFormModal";
 import SectionedFormModal from "../../components/hai/SectionedFormModal";
 import BundleCompliance from "./BundleCompliance.jsx";
 import { planBundleSync } from "./bundleSync.js";
+import { ssiIpcStatus } from "./bundleStats.js";
 
 // Device bundle forms are made from the ICU surveillance from this date on
 // (November 2026 was back-filled once).
 const SYNC_FROM = "2026-12-01";
 
 const ALL_TYPES = [...BUNDLE_TYPES, ...SECTIONED_FORMS];
+
+// Where a form stands, so finished ones look different in the list.
+function formStatus(row, bundleType, config) {
+  if (bundleType === "ssi_bundle") {
+    const st = ssiIpcStatus(row);
+    if (st === "yes") return "done";
+    return st === "no" ? "no" : "partial";
+  }
+  if (!config?.dailyItems) return null;
+  const rows = row.daily_rows ?? [];
+  if (!rows.length) return "empty";
+  let answered = 0;
+  let anyNo = false;
+  for (const d of rows) {
+    const vals = config.dailyItems.map((it) => d.values?.[it.key]);
+    if (vals.some((v) => v === "no")) anyNo = true;
+    if (vals.every((v) => v === "yes" || v === "no" || v === "na")) answered++;
+  }
+  if (anyNo) return "no";
+  if (answered === rows.length) return "done";
+  return answered ? "partial" : "empty";
+}
+const STATUS_STYLE = {
+  done: ["bg-emerald-50/70", "bg-emerald-100 text-emerald-800", "Done"],
+  no: ["bg-red-50/60", "bg-red-100 text-red-700", "Has a No"],
+  partial: ["", "bg-amber-100 text-amber-800", "In progress"],
+  empty: ["", "bg-slate-100 text-slate-500", "Not started"],
+};
 
 export default function CareBundles() {
   const { session, isAdmin, config: appConfig } = useAuth();
@@ -176,25 +205,28 @@ export default function CareBundles() {
               <th className="border-b border-slate-200 px-3 py-2 text-start font-medium">{t("Patient File No")}</th>
               <th className="border-b border-slate-200 px-3 py-2 text-start font-medium">{t("Department")}</th>
               <th className="border-b border-slate-200 px-3 py-2 text-start font-medium">{bundleType === "ssi_bundle" ? t("Date of surgery") : t("Days recorded")}</th>
+              <th className="border-b border-slate-200 px-3 py-2 text-start font-medium">{t("Status")}</th>
               <th className="border-b border-slate-200 px-3 py-2 w-20"></th>
             </tr>
           </thead>
           <tbody>
             {loading ? (
               <tr>
-                <td colSpan={5} className="px-3 py-4 text-center text-slate-400">
+                <td colSpan={6} className="px-3 py-4 text-center text-slate-400">
                   {t("Loading...")}
                 </td>
               </tr>
             ) : visibleRows.length === 0 ? (
               <tr>
-                <td colSpan={5} className="px-3 py-4 text-center text-slate-400">
+                <td colSpan={6} className="px-3 py-4 text-center text-slate-400">
                   {t("No forms yet.")}
                 </td>
               </tr>
             ) : (
-              visibleRows.map((row) => (
-                <tr key={row.id} className="border-t border-slate-100 hover:bg-slate-50">
+              visibleRows.map((row) => {
+                const st = STATUS_STYLE[formStatus(row, bundleType, config)];
+                return (
+                <tr key={row.id} className={`border-t border-slate-100 hover:bg-slate-50 ${st?.[0] ?? ""}`}>
                   <td className="cursor-pointer px-3 py-2" onClick={() => setEditing(row)}>
                     {row.header?.patient_name || "—"}
                   </td>
@@ -207,6 +239,9 @@ export default function CareBundles() {
                   <td className="cursor-pointer px-3 py-2" onClick={() => setEditing(row)}>
                     {bundleType === "ssi_bundle" ? fmtDate(row.header?.surgery_date) || "—" : isSectioned ? "—" : (row.daily_rows ?? []).length}
                   </td>
+                  <td className="cursor-pointer px-3 py-2" onClick={() => setEditing(row)}>
+                    {st ? <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${st[1]}`}>{t(st[2])}</span> : "—"}
+                  </td>
                   <td className="px-3 py-2 text-end">
                     {isAdmin && (
                       <button onClick={() => handleDelete(row)} className="text-slate-300 hover:text-red-500">
@@ -215,7 +250,8 @@ export default function CareBundles() {
                     )}
                   </td>
                 </tr>
-              ))
+                );
+              })
             )}
           </tbody>
         </table>
