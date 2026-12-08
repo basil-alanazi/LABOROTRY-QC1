@@ -10,11 +10,17 @@ import { SECTIONED_FORMS, getSectionedFormConfig } from "../../components/hai/se
 import CareBundleFormModal from "../../components/hai/CareBundleFormModal";
 import SectionedFormModal from "../../components/hai/SectionedFormModal";
 import BundleCompliance from "./BundleCompliance.jsx";
+import { planBundleSync } from "./bundleSync.js";
+
+// Device bundle forms are made from the ICU surveillance from this date on
+// (November 2026 was back-filled once).
+const SYNC_FROM = "2026-12-01";
 
 const ALL_TYPES = [...BUNDLE_TYPES, ...SECTIONED_FORMS];
 
 export default function CareBundles() {
-  const { session, isAdmin } = useAuth();
+  const { session, isAdmin, config: appConfig } = useAuth();
+  const [synced, setSynced] = useState(false);
   const { t } = useLanguage();
   const [bundleType, setBundleType] = useState(ALL_TYPES[0].key);
   const [rows, setRows] = useState([]);
@@ -44,10 +50,34 @@ export default function CareBundles() {
     setVersion((v) => v + 1);
   }
 
+  // Bring the device bundle forms up to date with the ICU surveillance:
+  // a form per patient device, one blank row per device day.
+  useEffect(() => {
+    if (!appConfig) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const all = (table) => fetchAllRows((from, to) => supabase.from(table).select("*").eq("deleted", false).range(from, to));
+        const [icu, forms] = await Promise.all([all("hai_icu_surveillance"), all("hai_care_bundle_forms")]);
+        if (cancelled || icu.error || forms.error) return;
+        const types = { adult: appConfig.hai_icu_types_adult ?? [], ped: appConfig.hai_icu_types_pediatric ?? [] };
+        const { inserts, updates } = planBundleSync(icu.data ?? [], forms.data ?? [], types, { from: SYNC_FROM });
+        for (const f of inserts) await supabase.from("hai_care_bundle_forms").insert(f);
+        for (const u of updates) await supabase.from("hai_care_bundle_forms").update({ header: u.header, daily_rows: u.daily_rows }).eq("id", u.id);
+      } catch {
+        // the page still works with the forms it has
+      }
+      if (!cancelled) setSynced(true);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [appConfig]);
+
   useEffect(() => {
     load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [bundleType]);
+  }, [bundleType, synced]);
 
   const visibleRows = useMemo(() => {
     const q = search.trim().toLowerCase();

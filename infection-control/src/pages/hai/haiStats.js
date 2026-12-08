@@ -52,7 +52,7 @@ function stayOf(p) {
   if (end <= start) end = start + 1;
   return [start, end];
 }
-function deviceOf(p, ins, rem) {
+export function deviceOf(p, ins, rem) {
   const start = toDay(p[ins]);
   if (start == null) return null;
   const stay = stayOf(p);
