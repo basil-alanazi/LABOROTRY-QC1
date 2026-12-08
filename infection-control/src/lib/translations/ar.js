@@ -1618,6 +1618,7 @@ export const ar = {
   "Glucose control": "ضبط السكر",
   "Normothermia": "الحفاظ على حرارة طبيعية",
   "Appropriate antiseptic solution": "محلول التعقيم المناسب",
+  "Show all months": "عرض كل الأشهر",
   "Removal date": "تاريخ الإزالة",
   "The removal date can't be before the insertion date.": "تاريخ الإزالة ما يصير قبل تاريخ التركيب.",
   "This page is for the Male and Female Ward accounts.": "هذه الصفحة لحسابات جناح الرجال والنساء.",
