@@ -12,6 +12,7 @@ import SectionedFormModal from "../../components/hai/SectionedFormModal";
 import BundleCompliance from "./BundleCompliance.jsx";
 import { planBundleSync } from "./bundleSync.js";
 import { ssiIpcStatus } from "./bundleStats.js";
+import { AUDIT_LABELS, bundleAudit } from "./bundleAudit.js";
 
 // Device bundle forms are made from the ICU surveillance from this date on
 // (November 2026 was back-filled once).
@@ -48,7 +49,8 @@ const STATUS_STYLE = {
 };
 
 export default function CareBundles() {
-  const { session, isAdmin, config: appConfig } = useAuth();
+  const { session, isAdmin, isOwner, config: appConfig } = useAuth();
+  const [audit, setAudit] = useState(null);
   const [synced, setSynced] = useState(false);
   const { t } = useLanguage();
   const [bundleType, setBundleType] = useState(ALL_TYPES[0].key);
@@ -92,6 +94,7 @@ export default function CareBundles() {
         if (cancelled || icu.error || forms.error) return;
         const types = { adult: appConfig.hai_icu_types_adult ?? [], ped: appConfig.hai_icu_types_pediatric ?? [] };
         const { inserts, updates } = planBundleSync(icu.data ?? [], forms.data ?? [], types, { from: SYNC_FROM });
+        if (isOwner) setAudit(bundleAudit(forms.data ?? [], icu.data ?? []));
         for (const f of inserts) await supabase.from("hai_care_bundle_forms").insert(f);
         for (const u of updates) await supabase.from("hai_care_bundle_forms").update({ header: u.header, daily_rows: u.daily_rows }).eq("id", u.id);
       } catch {
@@ -163,6 +166,8 @@ export default function CareBundles() {
       </div>
 
       {message && <p className={`rounded-lg px-3 py-2 text-sm ${message.type === "error" ? "bg-red-50 text-red-700" : "bg-emerald-50 text-emerald-700"}`}>{message.text}</p>}
+
+      {isOwner && audit && <OwnerAudit audit={audit} />}
 
       <BundleCompliance bundleType={bundleType} onPick={setBundleType} version={version} />
 
@@ -263,6 +268,64 @@ export default function CareBundles() {
         ) : (
           <CareBundleFormModal config={config} record={editing.id ? editing : null} onSave={handleSave} onCancel={() => setEditing(null)} />
         ))}
+    </div>
+  );
+}
+
+// Only the Owner sees this: checks that look filled without really checking.
+function OwnerAudit({ audit }) {
+  const { t } = useLanguage();
+  const [open, setOpen] = useState(false);
+  const n = audit.alerts.length;
+  return (
+    <div className={`rounded-2xl border p-3 ${n ? "border-red-200 bg-red-50/60" : "border-slate-200 bg-white"}`}>
+      <button type="button" onClick={() => setOpen((v) => !v)} className="flex w-full items-center gap-2 text-start">
+        <span className="text-sm font-semibold text-slate-800">🔒 {t("Bundle checks to verify (Owner only)")}</span>
+        <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${n ? "bg-red-600 text-white" : "bg-emerald-100 text-emerald-800"}`}>{n}</span>
+        <span className="ms-auto text-xs text-slate-500">{open ? t("Hide") : t("Show")}</span>
+      </button>
+      {open && (
+        <div className="mt-3 flex flex-col gap-3">
+          {n === 0 ? (
+            <p className="text-xs text-slate-500">{t("Nothing suspicious so far.")}</p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full border-collapse text-xs">
+                <thead>
+                  <tr className="bg-white/70 text-slate-500">
+                    {["Alert", "Account", "Patient", "Bundle", "Details"].map((h) => (
+                      <th key={h} className="border border-slate-200 px-2 py-1 text-start font-semibold">{t(h)}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {audit.alerts.map((a, i) => (
+                    <tr key={i} className="bg-white">
+                      <td className="border border-slate-200 px-2 py-1 font-semibold text-red-700">{t(AUDIT_LABELS[a.kind])}</td>
+                      <td className="border border-slate-200 px-2 py-1">{a.user}</td>
+                      <td className="border border-slate-200 px-2 py-1">{a.patient}{a.file ? ` (${a.file})` : ""}</td>
+                      <td className="border border-slate-200 px-2 py-1">{t(a.type)}</td>
+                      <td className="border border-slate-200 px-2 py-1 text-slate-600">{a.detail}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          {audit.users.length > 0 && (
+            <div>
+              <h4 className="mb-1 text-xs font-semibold text-slate-600">{t("Checks per account")}</h4>
+              <div className="flex flex-wrap gap-2">
+                {audit.users.map((u) => (
+                  <span key={u.user} className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px]">
+                    <b>{u.user}</b>: {u.checks} {t("checks")} · {u.pct}% {t("all-Yes")}
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }

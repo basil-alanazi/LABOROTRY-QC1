@@ -13,6 +13,7 @@ import { TABLES } from "./schema.js";
 import { runQuery, ApiError } from "./query.js";
 import { signToken, verifyToken, sha256Hex, checkStored, storedFromSha, isShaHex, passwordFingerprint } from "./auth.js";
 import { checkAccess, kitchenScoped } from "./access.js";
+import { hideBundleStamps, stampBundleWrite } from "./bundleStamp.js";
 import { handleIcTest } from "./ictest.js";
 
 const JSON_HEADERS = { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" };
@@ -207,8 +208,10 @@ async function handleDb(request, env, session) {
   if (hai) await guardHaiWrite(env, q, hai);
   const scoped = kitchenScoped(q, session);
   if (scoped) await guardKitchenWrite(env, q);
+  await stampBundleWrite(env, q, session);
   let rows = await runQuery(env.DB, q);
   rows = rows.map((r) => decodeRow(q.table, r));
+  rows = hideBundleStamps(q.table, rows, session);
   if (scoped && (q.op || "select") === "select") rows = await keepKitchenRows(env, q.table, rows);
   if (hai && (q.op || "select") === "select") rows = await keepHaiRows(env, q.table, rows, hai);
   let newToken;
