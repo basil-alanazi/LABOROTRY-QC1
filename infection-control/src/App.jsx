@@ -35,6 +35,7 @@ const NursingRounds = lazy(() => import("./pages/nursing-rounds/NursingRounds.js
 const QualityRounds = lazy(() => import("./pages/quality-rounds/QualityRounds.jsx"));
 const Trackers = lazy(() => import("./pages/trackers/Trackers.jsx"));
 const HaiSurveillance = lazy(() => import("./pages/hai/HaiSurveillance.jsx"));
+const SsiCharts = lazy(() => import("./pages/hai/SsiCharts.jsx"));
 const MonthlyIndicators = lazy(() => import("./pages/hai/MonthlyIndicators.jsx"));
 const HaiReport = lazy(() => import("./pages/hai/HaiReport.jsx"));
 const IcaVisits = lazy(() => import("./pages/ic-team/IcaVisits.jsx"));
@@ -266,6 +267,14 @@ export default function App() {
               <Layout>
                 <HaiReport />
               </Layout>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/ssi-charts"
+          element={
+            <ProtectedRoute>
+              <SsiCharts />
             </ProtectedRoute>
           }
         />
