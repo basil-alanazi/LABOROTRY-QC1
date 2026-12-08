@@ -5,7 +5,7 @@ import { useLanguage } from "../../lib/i18n.jsx";
 import { fetchAllRows } from "../../lib/fetchAll";
 import { fmtDate } from "../../lib/dates";
 import { MONTH_NAMES, periodMonths } from "./haiStats.js";
-import { BUNDLE_TARGET, DAILY_BUNDLES, bundleCompliance, complianceTone, ssiCompliance } from "./bundleStats.js";
+import { BUNDLE_TARGET, DAILY_BUNDLES, bundleCompliance, bundleKpis, complianceTone, previousMonths, ssiCompliance, ssiKpis } from "./bundleStats.js";
 
 const monthLabel = (mk) => MONTH_NAMES[Number(mk.slice(5, 7)) - 1];
 const show = (p) => (p == null ? "—" : `${p}%`);
@@ -32,6 +32,13 @@ export default function BundleCompliance({ bundleType, onPick, version }) {
 
   const ssi = useMemo(() => (forms ? ssiCompliance(forms.filter((f) => f.bundle_type === "ssi_bundle"), months) : null), [forms, months]);
   const cfg = DAILY_BUNDLES.find((b) => b.key === bundleType);
+  const kpi = useMemo(() => {
+    if (!forms) return null;
+    const prev = previousMonths(months);
+    if (bundleType === "ssi_bundle") return ssiKpis(forms.filter((f) => f.bundle_type === "ssi_bundle"), months, prev);
+    const c = DAILY_BUNDLES.find((b) => b.key === bundleType);
+    return c ? bundleKpis(forms.filter((f) => f.bundle_type === c.key), c, months, prev) : null;
+  }, [forms, months, bundleType]);
   const cur = cfg && all?.[cfg.key];
   const multi = months.length > 1;
   const periodName = period === "year" ? `${year}` : period.startsWith("Q") ? `${period} ${year}` : `${monthLabel(`${year}-${period}`)} ${year}`;
@@ -98,6 +105,8 @@ export default function BundleCompliance({ bundleType, onPick, version }) {
               );
             })}
           </div>
+
+          {kpi && <BundleKpis kpi={kpi} ssi={bundleType === "ssi_bundle"} t={t} />}
 
           {cur && (
             <div className="flex flex-col gap-3">
@@ -227,6 +236,69 @@ function SsiDetails({ ssi, months, multi, periodName, t }) {
       <p className="text-[11px] italic text-slate-400">
         {t("An operation is compliant when the IPC Department Review marks all 7 components Yes or N/A. Counted in the month of surgery. Target")} {BUNDLE_TARGET}%.
       </p>
+    </div>
+  );
+}
+
+// KPIs of the bundle in view and, in plain words, where the problems are.
+function BundleKpis({ kpi, ssi, t }) {
+  const trend = kpi.pct != null && kpi.prevPct != null ? Math.round((kpi.pct - kpi.prevPct) * 10) / 10 : null;
+  const problems = [];
+  if (kpi.documented != null && kpi.documented < 100)
+    problems.push(`${ssi ? t("IPC review finished for") : t("Checks recorded for")} ${kpi.documented}% ${ssi ? t("of operations") : t("of device days")} — ${kpi.rows - kpi.checked} ${ssi ? t("operations not reviewed yet") : t("device days with no check")}.`);
+  kpi.misses.slice(0, 3).forEach((m) => problems.push(`${t("Most missed")}: ${t(m.label)} (${m.count} ${t("times")})`));
+  const worstUnit = kpi.byUnit.find((u) => u.pct != null && u.pct < BUNDLE_TARGET);
+  if (worstUnit) problems.push(`${ssi ? t("Lowest surgeon") : t("Lowest unit")}: ${worstUnit.name} — ${worstUnit.pct}% (${worstUnit.ok}/${worstUnit.checks})`);
+  const worstShift = kpi.byShift.find((u) => u.pct != null && u.pct < BUNDLE_TARGET);
+  if (worstShift) problems.push(`${t("Lowest shift")}: ${worstShift.name} — ${worstShift.pct}%`);
+  if (trend != null && trend < 0) problems.push(`${t("Compliance dropped")} ${Math.abs(trend)}% ${t("from the previous period")}.`);
+
+  const Tile = ({ label, value, sub, tone }) => (
+    <div className="flex flex-col gap-0.5 rounded-xl border border-slate-200 bg-slate-50/60 p-3">
+      <span className="text-[11px] text-slate-500">{label}</span>
+      <span className={`w-fit rounded-full px-2 py-0.5 text-lg font-bold ${tone ?? "text-slate-800"}`}>{value}</span>
+      {sub && <span className="text-[11px] text-slate-400">{sub}</span>}
+    </div>
+  );
+  return (
+    <div className="flex flex-col gap-3 rounded-xl border border-teal-100 bg-teal-50/30 p-3">
+      <h3 className="text-sm font-semibold text-slate-700">{t("Key performance indicators")}</h3>
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        <Tile
+          label={t("Compliance")}
+          value={show(kpi.pct)}
+          tone={complianceTone(kpi.pct)}
+          sub={trend == null ? t("No previous period") : `${trend >= 0 ? "▲" : "▼"} ${Math.abs(trend)}% ${t("vs previous period")} (${show(kpi.prevPct)})`}
+        />
+        <Tile label={ssi ? t("IPC review done") : t("Documentation")} value={show(kpi.documented)} tone={complianceTone(kpi.documented)} sub={`${kpi.checked} / ${kpi.rows}`} />
+        <Tile label={ssi ? t("Operations") : t("Patients")} value={kpi.patients} />
+        <Tile label={t("Target")} value={`${BUNDLE_TARGET}%`} sub={kpi.pct == null ? "—" : kpi.pct >= BUNDLE_TARGET ? t("Met") : t("Not met")} />
+      </div>
+      <div>
+        <h4 className="mb-1 text-xs font-semibold text-red-700">{t("Where the problems are")}</h4>
+        {problems.length ? (
+          <ul className="list-disc ps-5 text-xs text-slate-700">
+            {problems.map((p, i) => (
+              <li key={i}>{p}</li>
+            ))}
+          </ul>
+        ) : (
+          <p className="text-xs text-emerald-700">{kpi.checked ? t("No problems — every check met the bundle.") : t("No checks recorded in this period.")}</p>
+        )}
+      </div>
+      {(kpi.byUnit.length > 1 || kpi.byShift.length > 0) && (
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          {kpi.byUnit.length > 0 && (
+            <Table
+              head={[ssi ? t("Surgeon") : t("Unit"), t("Compliant / checks"), "%"]}
+              rows={kpi.byUnit.map((u) => [u.name, `${u.ok} / ${u.checks}`, <Pct key={u.name} p={u.pct} />])}
+            />
+          )}
+          {kpi.byShift.length > 0 && (
+            <Table head={[t("Shift"), t("Compliant / checks"), "%"]} rows={kpi.byShift.map((u) => [u.name, `${u.ok} / ${u.checks}`, <Pct key={u.name} p={u.pct} />])} />
+          )}
+        </div>
+      )}
     </div>
   );
 }
