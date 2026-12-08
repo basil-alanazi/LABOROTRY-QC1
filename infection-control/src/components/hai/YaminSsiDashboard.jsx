@@ -135,7 +135,7 @@ export default function YaminSsiDashboard() {
     ["القيصريات المسجلة", total("operations")],
     ["حالات معلّمة SSI", total("flagged")],
     ["نماذج SSI المدخلة", forms],
-    ["نماذج ناقصة التوثيق", total("pending")],
+    ["نماذج لم يكتمل تقييمها", total("pending")],
   ];
   return (
     <section dir="rtl" aria-labelledby={titleId} className="grid gap-4 rounded-2xl border border-teal-200 bg-teal-50 p-4 sm:p-6">
