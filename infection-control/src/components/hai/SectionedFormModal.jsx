@@ -29,6 +29,12 @@ export default function SectionedFormModal({ config, record, onSave, onCancel })
       sections: f.sections.map((s, i) => (i === sIdx ? { ...s, checklist: { ...s.checklist, [key]: { ...s.checklist[key], value } } } : s)),
     }));
   }
+  function setChecklistDetail(sIdx, key, detail) {
+    setForm((f) => ({
+      ...f,
+      sections: f.sections.map((s, i) => (i === sIdx ? { ...s, checklist: { ...s.checklist, [key]: { ...s.checklist[key], detail } } } : s)),
+    }));
+  }
   function setChecklistDate(sIdx, key, date) {
     setForm((f) => ({
       ...f,
@@ -165,7 +171,7 @@ export default function SectionedFormModal({ config, record, onSave, onCancel })
               {section.checklist && (
                 <div className="overflow-hidden rounded-lg border border-slate-200">
                   {section.checklist.map((item, i) => (
-                    <div key={item.key} className={`flex items-center justify-between gap-2 px-3 py-1.5 text-xs ${i % 2 ? "bg-slate-50" : ""}`}>
+                    <div key={item.key} className={`flex flex-wrap items-center justify-between gap-2 px-3 py-1.5 text-xs ${i % 2 ? "bg-slate-50" : ""}`}>
                       <span className="text-slate-700">{t(item.label)}</span>
                       <div className="flex shrink-0 items-center gap-2">
                         {section.withDate && (
@@ -188,6 +194,17 @@ export default function SectionedFormModal({ config, record, onSave, onCancel })
                           ))}
                         </select>
                       </div>
+                      {item.detail && form.sections[sIdx].checklist[item.key]?.value === item.detail.when && (
+                        <label className="flex w-full items-center justify-end gap-2 text-[11px] font-medium text-slate-600">
+                          {t(item.detail.label)}
+                          <input
+                            className="input-cell w-44"
+                            placeholder={item.detail.placeholder}
+                            value={form.sections[sIdx].checklist[item.key]?.detail ?? ""}
+                            onChange={(e) => setChecklistDetail(sIdx, item.key, e.target.value)}
+                          />
+                        </label>
+                      )}
                     </div>
                   ))}
                 </div>

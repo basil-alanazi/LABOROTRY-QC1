@@ -1601,6 +1601,8 @@ export const ar = {
   "Urinary catheter": "القسطرة البولية",
   "Central line": "الخط المركزي",
   "days so far": "يوم لين الحين",
+  "Temperature (°C)": "درجة الحرارة (°م)",
+  "Antibiotic name": "اسم المضاد",
   "Removal date": "تاريخ الإزالة",
   "The removal date can't be before the insertion date.": "تاريخ الإزالة ما يصير قبل تاريخ التركيب.",
   "This page is for the Male and Female Ward accounts.": "هذه الصفحة لحسابات جناح الرجال والنساء.",
