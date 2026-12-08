@@ -164,3 +164,143 @@ export function ssiCompliance(forms, months) {
   failed.sort((a, b) => String(a.date).localeCompare(String(b.date)));
   return { rows, total, steps, failed };
 }
+
+// --- Key performance indicators -------------------------------------------
+// What the bundle summary shows as KPIs and "where the problems are": how many
+// device days were actually checked, compliance against the previous period,
+// and compliance split by unit, by shift and by step.
+
+const unitOf = (f) => String(f.header?.department || f.header?.unit || f.header?.ward_unit || f.header?.inserted_department || "—").trim() || "—";
+
+function judgeRow(values, items) {
+  let answered = 0;
+  const missed = [];
+  for (const it of items) {
+    const v = values?.[it.key];
+    if (v === "yes" || v === "no") answered++;
+    if (v === "no") missed.push(it.key);
+  }
+  return answered ? { ok: missed.length === 0, missed } : null;
+}
+
+function groupPct(map) {
+  return [...map.entries()]
+    .map(([name, g]) => ({ name, checks: g.checks, ok: g.ok, pct: pctOf(g.ok, g.checks) }))
+    .filter((g) => g.checks > 0)
+    .sort((a, b) => a.pct - b.pct);
+}
+
+export function bundleKpis(forms, cfg, months, prevMonths) {
+  const set = new Set(months);
+  const prev = new Set(prevMonths ?? []);
+  let rows = 0;
+  let checked = 0;
+  let ok = 0;
+  let prevChecks = 0;
+  let prevOk = 0;
+  const byUnit = new Map();
+  const byShift = new Map();
+  const misses = new Map(cfg.dailyItems.map((it) => [it.key, 0]));
+  const patients = new Set();
+  for (const f of forms) {
+    for (const d of f.daily_rows ?? []) {
+      const m = String(d.date || "").slice(0, 7);
+      const res = judgeRow(d.values, cfg.dailyItems);
+      if (prev.has(m) && res) {
+        prevChecks++;
+        if (res.ok) prevOk++;
+      }
+      if (!set.has(m)) continue;
+      rows++;
+      if (!res) continue;
+      checked++;
+      if (res.ok) ok++;
+      patients.add(f.header?.file_no || f.header?.patient_name || f.id);
+      for (const k of res.missed) misses.set(k, misses.get(k) + 1);
+      const u = unitOf(f);
+      if (!byUnit.has(u)) byUnit.set(u, { checks: 0, ok: 0 });
+      byUnit.get(u).checks++;
+      if (res.ok) byUnit.get(u).ok++;
+      if (d.shift) {
+        if (!byShift.has(d.shift)) byShift.set(d.shift, { checks: 0, ok: 0 });
+        byShift.get(d.shift).checks++;
+        if (res.ok) byShift.get(d.shift).ok++;
+      }
+    }
+  }
+  const missList = cfg.dailyItems
+    .map((it) => ({ key: it.key, label: it.label, count: misses.get(it.key) }))
+    .filter((x) => x.count > 0)
+    .sort((a, b) => b.count - a.count);
+  return {
+    rows,
+    checked,
+    documented: pctOf(checked, rows),
+    pct: pctOf(ok, checked),
+    prevPct: pctOf(prevOk, prevChecks),
+    patients: patients.size,
+    byUnit: groupPct(byUnit),
+    byShift: groupPct(byShift),
+    misses: missList,
+  };
+}
+
+const surgeonOf = (f) => {
+  for (const s of f.sections ?? []) if (s?.fields?.surgeon_name) return String(s.fields.surgeon_name).trim();
+  return "—";
+};
+
+export function ssiKpis(forms, months, prevMonths) {
+  const set = new Set(months);
+  const prev = new Set(prevMonths ?? []);
+  let n = 0;
+  let ok = 0;
+  let done = 0;
+  let prevN = 0;
+  let prevOk = 0;
+  const bySurgeon = new Map();
+  const misses = new Map(SSI_IPC_ITEMS.map(([k]) => [k, 0]));
+  for (const f of forms) {
+    const m = String(f.header?.surgery_date || "").slice(0, 7);
+    const st = ssiIpcStatus(f);
+    if (prev.has(m) && st !== "pending") {
+      prevN++;
+      if (st === "yes") prevOk++;
+    }
+    if (!set.has(m)) continue;
+    n++;
+    if (st === "pending") continue;
+    done++;
+    if (st === "yes") ok++;
+    const s = surgeonOf(f);
+    if (!bySurgeon.has(s)) bySurgeon.set(s, { checks: 0, ok: 0 });
+    bySurgeon.get(s).checks++;
+    if (st === "yes") bySurgeon.get(s).ok++;
+    const sec = ipcSection(f);
+    for (const [k] of SSI_IPC_ITEMS) {
+      const v = sec?.checklist?.[k]?.value;
+      if (v === "no" || v === "not_documented") misses.set(k, misses.get(k) + 1);
+    }
+  }
+  return {
+    rows: n,
+    checked: done,
+    documented: pctOf(done, n),
+    pct: pctOf(ok, done),
+    prevPct: pctOf(prevOk, prevN),
+    patients: n,
+    byUnit: groupPct(bySurgeon),
+    byShift: [],
+    misses: SSI_IPC_ITEMS.map(([key, label]) => ({ key, label, count: misses.get(key) })).filter((x) => x.count > 0).sort((a, b) => b.count - a.count),
+  };
+}
+
+// the period just before `months`, same length
+export function previousMonths(months) {
+  if (!months.length) return [];
+  const [y, m] = months[0].split("-").map(Number);
+  return months.map((_, i) => {
+    const d = new Date(Date.UTC(y, m - 1 - months.length + i, 1));
+    return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
+  });
+}
