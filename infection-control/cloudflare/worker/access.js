@@ -81,6 +81,24 @@ function wardDevicesAllowed(q, session) {
   return false;
 }
 
+// Devices put in on the ward itself (a new patient on the Male / Female
+// Ward): the ward account reads, adds and edits its own ward's rows only.
+function wardOwnDevicesAllowed(q, session) {
+  const ward = String(session?.department || "").trim().toUpperCase();
+  if (!WARD_DEPTS.has(ward)) return false;
+  const op = q.op || "select";
+  if (op === "select") return eqValue(q, "ward") === ward;
+  if (op === "insert") {
+    const rows = [].concat(q.payload || []);
+    return rows.length > 0 && rows.every((r) => r.ward === ward);
+  }
+  if (op === "update") {
+    const p = q.payload || {};
+    return eqValue(q, "ward") === ward && eqValue(q, "id") !== undefined && (p.ward === undefined || p.ward === ward);
+  }
+  return false;
+}
+
 const ATTENDANCE_COLS = new Set(["lecture_id", "employee_no", "employee_name", "department", "signature_path"]);
 
 // Looking an employee up by employee number without signing in (IC test
@@ -217,6 +235,10 @@ export function checkAccess(q, session) {
   }
 
   if (q.table === "hai_icu_surveillance" && !ADMIN_ROLES.has(session.role) && wardDevicesAllowed(q, session)) return;
+  if (q.table === "hai_ward_devices" && !ADMIN_ROLES.has(session.role)) {
+    if (wardOwnDevicesAllowed(q, session)) return;
+    forbid("This account can only open its own ward's devices");
+  }
 
   if (!ADMIN_ROLES.has(session.role) && !staffMayUse(q, session)) {
     // Whatever the public QR pages may do (IC test, lecture attendance) stays
