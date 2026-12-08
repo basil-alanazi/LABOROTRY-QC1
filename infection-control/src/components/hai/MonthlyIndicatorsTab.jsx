@@ -154,9 +154,19 @@ const AUTO_CATEGORIES = new Set([...Object.keys(ICU_AUTO), "ssi_lscs", "hand_hyg
 // month (by date of surgery); devices — patients with a daily bundle check
 // recorded in the month (CLABSI split ICU / NICU by the form's department).
 const BUNDLE_FORM = { cauti_icu: "cauti", clabsi_icu: "clabsi", clabsi_nicu: "clabsi", vae_icu: "vae_icu", vae_nicu: "vae_nicu" };
+// SSI bundle counts as done only when the IPC Department Review says so:
+// overall compliance Yes, or all 7 components ticked Yes / N/A.
+const SSI_IPC_ITEMS = ["antibiotic_1h_before", "prophylaxis_policy_consistent", "discontinued_24h", "hair_removal_appropriate", "glucose_control", "normothermia", "antiseptic_solution"];
+function ipcCompliant(f) {
+  const sec = (f.sections ?? []).find((x) => x?.checklist && SSI_IPC_ITEMS.some((k) => k in x.checklist)) || (f.sections ?? [])[4];
+  if (!sec) return false;
+  const overall = sec.fields?.overall_compliance;
+  if (overall) return overall === "yes";
+  return SSI_IPC_ITEMS.every((k) => ["yes", "na"].includes(sec.checklist?.[k]?.value));
+}
 function bundleDone(cat, mk, src) {
   const forms = src.cb ?? [];
-  if (cat === "ssi_lscs") return forms.filter((f) => f.bundle_type === "ssi_bundle" && String(f.header?.surgery_date || "").slice(0, 7) === mk).length;
+  if (cat === "ssi_lscs") return forms.filter((f) => f.bundle_type === "ssi_bundle" && String(f.header?.surgery_date || "").slice(0, 7) === mk && ipcCompliant(f)).length;
   const type = BUNDLE_FORM[cat];
   if (!type) return 0;
   const nicu = (f) => /nicu|picu|neonat/i.test(`${f.header?.department || ""} ${f.header?.unit || ""} ${f.header?.ward_unit || ""}`);
@@ -175,10 +185,10 @@ function autoValues(cat, mk, src, types) {
   if (!base || !src) return base;
   const total = Number(base.total_patients) || 0;
   const done = Math.min(bundleDone(cat, mk, src), total);
-  // Past months with no bundle forms uploaded: counted as done for every
-  // patient, the way the earlier months of the year were recorded.
+  // Device bundles, past months with no bundle forms uploaded: counted as
+  // done for every patient, the way the earlier months were recorded.
   const past = mk < new Date().toISOString().slice(0, 7);
-  if (!done && past) return { ...base, bundle_done: total };
+  if (!done && past && cat !== "ssi_lscs") return { ...base, bundle_done: total };
   return done ? { ...base, bundle_done: done } : base;
 }
 
