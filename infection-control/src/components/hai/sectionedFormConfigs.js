@@ -91,6 +91,39 @@ export const SECTIONED_FORMS = [
     ],
   },
   {
+    // Surgery on the Male / Female Ward: the IPC team checks the ward's
+    // papers and records each operation with the 7 SSI bundle components.
+    key: "ward_surgery",
+    label: "Ward Surgery Bundle (Male / Female Ward)",
+    code: "RH-IPC-03 (Ward)",
+    wardSelect: ["Male Ward", "Female Ward"],
+    sections: [
+      {
+        title: "Operation",
+        fields: [
+          { key: "surgery_name", label: "Surgery name" },
+          { key: "surgery_type", label: "Type of Surgery", type: "radio", options: ["Elective", "Emergency"] },
+          { key: "surgeon_name", label: "Surgeon Name" },
+          { key: "antibiotic_name", label: "Name of the Antibiotics" },
+        ],
+      },
+      {
+        title: "IPC Department Review",
+        checklist: [
+          { key: "antibiotic_1h_before", label: "Antibiotic(s) given within 1 hour before surgical incision" },
+          { key: "prophylaxis_policy_consistent", label: "Prophylactic antibiotic(s) consistent with hospital policy" },
+          { key: "discontinued_24h", label: "Discontinuation of prophylactic antibiotic(s) within 24 hours after surgery" },
+          { key: "hair_removal_appropriate", label: "Appropriate hair removal (was hair at the incisional site clipped)" },
+          { key: "glucose_control", label: "Maintenance of pre/postoperative glucose control (<200 mg/dl, first 2 post-op days)" },
+          { key: "normothermia", label: "Maintenance of pre/postoperative normothermia (for all patients)" },
+          { key: "antiseptic_solution", label: "Use of appropriate antiseptic solution" },
+        ],
+        checklistOptions: ["yes", "no", "not_documented", "na"],
+        fields: [{ key: "overall_compliance", label: "Overall compliance (compliant for all 7 components)", type: "yesno" }],
+      },
+    ],
+  },
+  {
     key: "ssi_event",
     label: "SSI Event Classification",
     code: "NHSN/MOH",

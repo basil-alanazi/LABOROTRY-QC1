@@ -118,10 +118,12 @@ function ipcSection(f) {
 // "yes" | "no" | "pending" (some component still blank)
 export function ssiIpcStatus(f) {
   const sec = ipcSection(f);
+  const vals = SSI_IPC_ITEMS.map(([k]) => sec?.checklist?.[k]?.value);
+  // a component marked No / Not documented always makes it non-compliant,
+  // whatever the overall box says
+  if (vals.some((v) => v === "no" || v === "not_documented")) return "no";
   const overall = sec?.fields?.overall_compliance;
   if (overall === "yes" || overall === "no") return overall;
-  const vals = SSI_IPC_ITEMS.map(([k]) => sec?.checklist?.[k]?.value);
-  if (vals.some((v) => v === "no" || v === "not_documented")) return "no";
   return vals.every((v) => v === "yes" || v === "na") ? "yes" : "pending";
 }
 export const ssiIpcCompliant = (f) => ssiIpcStatus(f) === "yes";
@@ -250,7 +252,7 @@ const surgeonOf = (f) => {
   return "—";
 };
 
-export function ssiKpis(forms, months, prevMonths) {
+export function ssiKpis(forms, months, prevMonths, groupOf = surgeonOf) {
   const set = new Set(months);
   const prev = new Set(prevMonths ?? []);
   let n = 0;
@@ -272,7 +274,7 @@ export function ssiKpis(forms, months, prevMonths) {
     if (st === "pending") continue;
     done++;
     if (st === "yes") ok++;
-    const s = surgeonOf(f);
+    const s = groupOf(f);
     if (!bySurgeon.has(s)) bySurgeon.set(s, { checks: 0, ok: 0 });
     bySurgeon.get(s).checks++;
     if (st === "yes") bySurgeon.get(s).ok++;
@@ -296,6 +298,8 @@ export function ssiKpis(forms, months, prevMonths) {
 }
 
 // the period just before `months`, same length
+export const wardOfForm = (f) => String(f.header?.department || "—");
+
 export function previousMonths(months) {
   if (!months.length) return [];
   const [y, m] = months[0].split("-").map(Number);
