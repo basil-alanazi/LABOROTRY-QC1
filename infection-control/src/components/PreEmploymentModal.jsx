@@ -252,7 +252,7 @@ const Logo = () => (
   </div>
 );
 
-function PrePrint({ d }) {
+export function PrePrint({ d }) {
   const row = "mt-3";
   return (
     <div style={{ fontFamily: "Times New Roman, serif", fontSize: "13px", color: "#111" }}>
@@ -358,7 +358,7 @@ function PrePrint({ d }) {
   );
 }
 
-function PpdPrint({ emp, status, neg, pos }) {
+export function PpdPrint({ emp, status, neg, pos }) {
   const cell = "border border-slate-700 px-3 py-2";
   const tested = !!status?.ppd_test_date;
   return (

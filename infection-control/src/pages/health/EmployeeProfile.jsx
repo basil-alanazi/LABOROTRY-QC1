@@ -6,6 +6,9 @@ import { useLanguage } from "../../lib/i18n.jsx";
 import { fetchAllRows } from "../../lib/fetchAll";
 import rabiaLogo from "../../assets/rabia-logo.jpg";
 import { fmtDate } from "../../lib/dates";
+import PrintPortal from "../../components/PrintPortal";
+import { PpdPrint, PrePrint } from "../../components/PreEmploymentModal";
+import { defaultAssessment } from "./preEmployment.js";
 
 const EMP_HEALTH_ATTACHMENTS_BUCKET = "employee-health-attachments";
 
@@ -47,6 +50,8 @@ export default function EmployeeProfile() {
   const [nsiCases, setNsiCases] = useState([]);
   const [refusals, setRefusals] = useState([]);
   const [acceptances, setAcceptances] = useState([]);
+  const [preEmployment, setPreEmployment] = useState(null);
+  const [printForm, setPrintForm] = useState(null);
   const [license, setLicense] = useState(null);
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
@@ -55,7 +60,7 @@ export default function EmployeeProfile() {
     let cancelled = false;
     async function load() {
       setLoading(true);
-      const [{ data: emp }, { data: types }, { data: recs }, { data: reqs }, { data: statuses }, { data: nsi }, { data: licenses }, { data: refusalForms }, { data: acceptanceForms }] =
+      const [{ data: emp }, { data: types }, { data: recs }, { data: reqs }, { data: statuses }, { data: nsi }, { data: licenses }, { data: refusalForms }, { data: acceptanceForms }, { data: preRows }] =
         await Promise.all([
           supabase.from("employees").select("*").eq("id", employeeId).single(),
           supabase.from("health_item_types").select("*").order("sort_order"),
@@ -66,6 +71,7 @@ export default function EmployeeProfile() {
           fetchAllRows((from, to) => supabase.from("baladiya_licenses").select("*").eq("deleted", false).range(from, to)),
           fetchAllRows((from, to) => supabase.from("employee_refusal_forms").select("*").eq("employee_id", employeeId).eq("deleted", false).range(from, to)),
           fetchAllRows((from, to) => supabase.from("employee_acceptance_forms").select("*").eq("employee_id", employeeId).eq("deleted", false).range(from, to)),
+          supabase.from("employee_preemployment").select("*").eq("employee_id", employeeId).eq("deleted", false),
         ]);
       if (cancelled) return;
       if (!emp) {
@@ -80,6 +86,7 @@ export default function EmployeeProfile() {
       setStatus((statuses ?? [])[0] || null);
       setNsiCases((nsi ?? []).filter((c) => !c.deleted));
       setRefusals((refusalForms ?? []).sort((a, b) => (b.created_at || "").localeCompare(a.created_at || "")));
+      setPreEmployment((preRows ?? [])[0]?.data ?? null);
       setAcceptances((acceptanceForms ?? []).sort((a, b) => (b.created_at || "").localeCompare(a.created_at || "")));
       const lic = (licenses ?? []).find((l) => (emp.employee_no && l.employee_no === emp.employee_no) || l.name === emp.name);
       setLicense(lic || null);
@@ -90,6 +97,14 @@ export default function EmployeeProfile() {
       cancelled = true;
     };
   }, [employeeId]);
+
+  function doPrint(which) {
+    setPrintForm(which);
+    setTimeout(() => {
+      window.print();
+      setPrintForm(null);
+    }, 300);
+  }
 
   function doseState(item) {
     const recs = records.filter((r) => r.item_type_id === item.id).sort((a, b) => a.dose_number - b.dose_number);
@@ -316,6 +331,29 @@ export default function EmployeeProfile() {
               </div>
             ))}
           </div>
+        )}
+      </Section>
+
+      <Section title={t("Pre-Employment Assessment / PPD form")}>
+        <div className="flex flex-wrap gap-2">
+          <button onClick={() => doPrint("pre")} className="flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50">
+            <Printer className="h-4 w-4" />
+            {t("Pre-Employment Assessment")}
+          </button>
+          <button onClick={() => doPrint("ppd")} className="flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50">
+            <Printer className="h-4 w-4" />
+            {t("PPD / TB form")}
+          </button>
+        </div>
+        {printForm === "pre" && (
+          <PrintPortal>
+            <PrePrint d={preEmployment ?? defaultAssessment(employee, records, itemTypes)} />
+          </PrintPortal>
+        )}
+        {printForm === "ppd" && (
+          <PrintPortal>
+            <PpdPrint emp={employee} status={status} neg={/neg/i.test(status?.ppd_result || "")} pos={/pos/i.test(status?.ppd_result || "")} />
+          </PrintPortal>
         )}
       </Section>
 

@@ -25,6 +25,7 @@ const ANON_READ = {
   employee_nsi_followups: "employee_id",
   employee_refusal_forms: "employee_id",
   employee_acceptance_forms: "employee_id",
+  employee_preemployment: "employee_id",
   // The IC test itself runs through /api/ic-test (see ictest.js): questions,
   // correct answers and retake codes never go to the phone.
   // The lecture attendance page (public QR) shows the lecture it is for.
