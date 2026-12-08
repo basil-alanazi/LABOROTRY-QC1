@@ -5,7 +5,7 @@ import { useLanguage } from "../../lib/i18n.jsx";
 import { fetchAllRows } from "../../lib/fetchAll";
 import { fmtDate } from "../../lib/dates";
 import { MONTH_NAMES, periodMonths } from "./haiStats.js";
-import { BUNDLE_TARGET, DAILY_BUNDLES, bundleCompliance, complianceTone } from "./bundleStats.js";
+import { BUNDLE_TARGET, DAILY_BUNDLES, bundleCompliance, complianceTone, ssiCompliance } from "./bundleStats.js";
 
 const monthLabel = (mk) => MONTH_NAMES[Number(mk.slice(5, 7)) - 1];
 const show = (p) => (p == null ? "—" : `${p}%`);
@@ -30,6 +30,7 @@ export default function BundleCompliance({ bundleType, onPick, version }) {
     return Object.fromEntries(DAILY_BUNDLES.map((b) => [b.key, bundleCompliance(forms.filter((f) => f.bundle_type === b.key), b, months)]));
   }, [forms, months]);
 
+  const ssi = useMemo(() => (forms ? ssiCompliance(forms.filter((f) => f.bundle_type === "ssi_bundle"), months) : null), [forms, months]);
   const cfg = DAILY_BUNDLES.find((b) => b.key === bundleType);
   const cur = cfg && all?.[cfg.key];
   const multi = months.length > 1;
@@ -67,7 +68,18 @@ export default function BundleCompliance({ bundleType, onPick, version }) {
         <p className="text-center text-sm text-slate-400">{t("Loading...")}</p>
       ) : (
         <>
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+            <button
+              type="button"
+              onClick={() => onPick("ssi_bundle")}
+              className={`flex flex-col items-start gap-1 rounded-xl border p-3 text-start ${bundleType === "ssi_bundle" ? "border-teal-500 ring-1 ring-teal-500" : "border-slate-200 hover:bg-slate-50"}`}
+            >
+              <span className="text-xs text-slate-500">{t("SSI Care Bundle")}</span>
+              <span className={`rounded-full px-2 py-0.5 text-lg font-bold ${complianceTone(ssi.total.pct)}`}>{show(ssi.total.pct)}</span>
+              <span className="text-[11px] text-slate-400">
+                {ssi.total.ok} / {ssi.total.forms} {t("operations compliant")}
+              </span>
+            </button>
             {DAILY_BUNDLES.map((b) => {
               const x = all[b.key].total;
               return (
@@ -158,9 +170,63 @@ export default function BundleCompliance({ bundleType, onPick, version }) {
               </p>
             </div>
           )}
-          {!cur && <p className="text-xs text-slate-400">{t("Pick one of the device bundles above to see its details.")}</p>}
+          {bundleType === "ssi_bundle" && <SsiDetails ssi={ssi} months={months} multi={multi} periodName={periodName} t={t} />}
+          {!cur && bundleType !== "ssi_bundle" && <p className="text-xs text-slate-400">{t("Pick one of the device bundles above to see its details.")}</p>}
         </>
       )}
+    </div>
+  );
+}
+
+function SsiDetails({ ssi, months, multi, periodName, t }) {
+  const [open, setOpen] = useState(false);
+  const c = (k) => [...ssi.rows.map((r) => r[k]), ...(multi ? [ssi.total[k]] : [])];
+  return (
+    <div className="flex flex-col gap-3">
+      <h3 className="text-sm font-semibold text-slate-700">
+        {t("SSI Care Bundle")} — {periodName}
+      </h3>
+      <Table
+        head={["", ...months.map(monthLabel), ...(multi ? [t("Total")] : [])]}
+        rows={[
+          [t("Operations (bundle forms)"), ...c("forms")],
+          [t("Fully compliant"), ...c("ok")],
+          [t("Not compliant"), ...c("no")],
+          [t("IPC review not finished"), ...c("pending")],
+          [t("Compliance %"), ...ssi.rows.map((r) => <Pct key={r.month} p={r.pct} />), ...(multi ? [<Pct key="t" p={ssi.total.pct} />] : [])],
+        ]}
+      />
+      <h4 className="text-xs font-semibold text-slate-600">{t("Compliance per step (lowest first)")}</h4>
+      <Table
+        head={[t("Step"), t("Yes / answered"), t("Blank"), "%"]}
+        rows={[...ssi.steps]
+          .filter((s) => s.total > 0 || s.blank > 0)
+          .sort((a, b) => (a.pct ?? 101) - (b.pct ?? 101))
+          .map((s) => [t(s.label), `${s.yes} / ${s.total}`, s.blank, <Pct key={s.key} p={s.pct} />])}
+        empty={t("No SSI bundle forms in this period.")}
+      />
+      {ssi.failed.length > 0 && (
+        <div>
+          <button type="button" onClick={() => setOpen((v) => !v)} className="text-xs font-semibold text-red-700 underline decoration-dotted">
+            {open ? t("Hide") : t("Show")} {t("operations not compliant or not finished")} ({ssi.failed.length})
+          </button>
+          {open && (
+            <Table
+              head={[t("Patient Name"), t("Patient File No"), t("Date of surgery"), t("Status"), t("Missed steps")]}
+              rows={ssi.failed.map((f) => [
+                f.form.header?.patient_name || "—",
+                f.form.header?.file_no || "—",
+                fmtDate(f.date),
+                f.status === "no" ? t("Not compliant") : t("IPC review not finished"),
+                f.missed.map((m) => t(m)).join(" · "),
+              ])}
+            />
+          )}
+        </div>
+      )}
+      <p className="text-[11px] italic text-slate-400">
+        {t("An operation is compliant when the IPC Department Review marks all 7 components Yes or N/A. Counted in the month of surgery. Target")} {BUNDLE_TARGET}%.
+      </p>
     </div>
   );
 }

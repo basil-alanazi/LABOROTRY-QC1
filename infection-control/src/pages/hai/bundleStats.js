@@ -99,3 +99,68 @@ export function bundleCompliance(forms, cfg, months) {
 
 export const complianceTone = (p) =>
   p == null ? "bg-slate-100 text-slate-500" : p >= BUNDLE_TARGET ? "bg-emerald-100 text-emerald-800" : p >= 80 ? "bg-amber-100 text-amber-800" : "bg-red-100 text-red-700";
+
+// SSI bundle: one form per operation, judged by the IPC Department Review.
+// Compliant when overall compliance is Yes, or all 7 components are Yes / N/A.
+export const SSI_IPC_ITEMS = [
+  ["antibiotic_1h_before", "Antibiotic within 1 h before incision"],
+  ["prophylaxis_policy_consistent", "Antibiotic consistent with policy"],
+  ["discontinued_24h", "Antibiotic stopped within 24 h"],
+  ["hair_removal_appropriate", "Appropriate hair removal"],
+  ["glucose_control", "Glucose control"],
+  ["normothermia", "Normothermia"],
+  ["antiseptic_solution", "Appropriate antiseptic solution"],
+];
+function ipcSection(f) {
+  const secs = f.sections ?? [];
+  return secs.find((x) => x?.checklist && SSI_IPC_ITEMS.some(([k]) => k in x.checklist)) || secs[4] || null;
+}
+// "yes" | "no" | "pending" (some component still blank)
+export function ssiIpcStatus(f) {
+  const sec = ipcSection(f);
+  const overall = sec?.fields?.overall_compliance;
+  if (overall === "yes" || overall === "no") return overall;
+  const vals = SSI_IPC_ITEMS.map(([k]) => sec?.checklist?.[k]?.value);
+  if (vals.some((v) => v === "no" || v === "not_documented")) return "no";
+  return vals.every((v) => v === "yes" || v === "na") ? "yes" : "pending";
+}
+export const ssiIpcCompliant = (f) => ssiIpcStatus(f) === "yes";
+
+export function ssiCompliance(forms, months) {
+  const set = new Set(months);
+  const rows = months.map((m) => ({ month: m, forms: 0, ok: 0, no: 0, pending: 0, pct: null }));
+  const byMonth = Object.fromEntries(rows.map((r) => [r.month, r]));
+  const steps = SSI_IPC_ITEMS.map(([key, label]) => ({ key, label, yes: 0, total: 0, blank: 0 }));
+  const failed = [];
+  for (const f of forms) {
+    const m = String(f.header?.surgery_date || "").slice(0, 7);
+    if (!set.has(m)) continue;
+    const r = byMonth[m];
+    r.forms++;
+    const st = ssiIpcStatus(f);
+    if (st === "yes") r.ok++;
+    else if (st === "no") r.no++;
+    else r.pending++;
+    const sec = ipcSection(f);
+    const missed = [];
+    for (const s of steps) {
+      const v = sec?.checklist?.[s.key]?.value;
+      if (v === "yes" || v === "no" || v === "not_documented") {
+        s.total++;
+        if (v === "yes") s.yes++;
+        else missed.push(s.label);
+      } else if (v !== "na") {
+        s.blank++;
+        missed.push(`${s.label} (blank)`);
+      }
+    }
+    if (st !== "yes") failed.push({ form: f, date: f.header?.surgery_date, status: st, missed });
+  }
+  for (const r of rows) r.pct = pctOf(r.ok, r.forms);
+  const sum = (k) => rows.reduce((n, r) => n + r[k], 0);
+  const total = { forms: sum("forms"), ok: sum("ok"), no: sum("no"), pending: sum("pending") };
+  total.pct = pctOf(total.ok, total.forms);
+  for (const s of steps) s.pct = pctOf(s.yes, s.total);
+  failed.sort((a, b) => String(a.date).localeCompare(String(b.date)));
+  return { rows, total, steps, failed };
+}
