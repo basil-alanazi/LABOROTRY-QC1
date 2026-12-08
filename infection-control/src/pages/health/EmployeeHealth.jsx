@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import EmployeeExposures from "./EmployeeExposures.jsx";
 import { useSearchParams } from "react-router-dom";
-import { AlertTriangle, Camera, Check, CheckCircle2, FileSignature, FileSpreadsheet, FileText, Paperclip, Pencil, Plus, Printer, QrCode, Save, Trash2, Upload, UserPlus } from "lucide-react";
+import { AlertTriangle, Camera, Check, CheckCircle2, ClipboardList, FileSignature, FileSpreadsheet, FileText, Paperclip, Pencil, Plus, Printer, QrCode, Save, Trash2, Upload, UserPlus } from "lucide-react";
 import QRCode from "qrcode";
 import { supabase } from "../../lib/supabaseClient";
 import { useAuth } from "../../lib/auth.jsx";
@@ -12,6 +12,7 @@ import { fetchAllRows } from "../../lib/fetchAll";
 import AttachmentMarkupModal from "../../components/AttachmentMarkupModal";
 import RefusalFormModal from "../../components/RefusalFormModal";
 import AcceptanceFormModal from "../../components/AcceptanceFormModal";
+import PreEmploymentModal from "../../components/PreEmploymentModal";
 import NsiFormModal from "../../components/NsiFormModal";
 import PrintPortal from "../../components/PrintPortal";
 import CellDropdown from "../../components/CellDropdown";
@@ -136,6 +137,7 @@ export default function EmployeeHealth() {
   const [qrEmployee, setQrEmployee] = useState(null);
   const [requisitionEmployee, setRequisitionEmployee] = useState(null);
   const [refusalEmployee, setRefusalEmployee] = useState(null);
+  const [formsEmployee, setFormsEmployee] = useState(null);
   const [refusalPreselect, setRefusalPreselect] = useState(null);
   const [acceptanceModal, setAcceptanceModal] = useState(null); // { emp, item, batchNo, dateGiven }
   const [scanTarget, setScanTarget] = useState(null); // { emp, item, doseNum } while the camera is open
@@ -1128,6 +1130,14 @@ export default function EmployeeHealth() {
                         className="shrink-0 rounded p-0.5 text-slate-300 hover:bg-slate-100 hover:text-teal-600"
                       >
                         <FileText className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        title={t("Pre-Employment Assessment / PPD form")}
+                        onClick={() => setFormsEmployee(emp)}
+                        className="shrink-0 rounded p-0.5 text-slate-300 hover:bg-slate-100 hover:text-teal-600"
+                      >
+                        <ClipboardList className="h-3.5 w-3.5" />
                       </button>
                       {canEdit && (
                         <button
@@ -2370,6 +2380,16 @@ export default function EmployeeHealth() {
             setScanTarget(null);
             handleLotScan(target.emp, target.item, target.doseNum, code);
           }}
+        />
+      )}
+      {formsEmployee && (
+        <PreEmploymentModal
+          emp={formsEmployee}
+          records={records.filter((r) => r.employee_id === formsEmployee.id)}
+          itemTypes={itemTypes}
+          status={statusFor(formsEmployee.id)}
+          onClose={() => setFormsEmployee(null)}
+          flash={flash}
         />
       )}
       {acceptanceModal && (

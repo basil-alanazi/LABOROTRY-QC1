@@ -128,6 +128,7 @@ const EMPLOYEE_HEALTH = new Set([
   "employee_refusal_forms",
   "employee_acceptance_forms",
   "employee_vaccine_requests",
+  "employee_preemployment",
 ]);
 
 // True when this query should be limited to kitchen staff: the account has

@@ -1098,3 +1098,16 @@ CREATE TABLE IF NOT EXISTS "hai_ward_devices" (
   "created_at" TEXT
 );
 
+CREATE TABLE IF NOT EXISTS "employee_preemployment" (
+  "id" TEXT PRIMARY KEY,
+  "employee_id" TEXT,
+  "data" TEXT DEFAULT '{}',
+  "entered_by" TEXT,
+  "updated_by" TEXT,
+  "updated_at" TEXT,
+  "deleted" INTEGER DEFAULT 0,
+  "deleted_by" TEXT,
+  "deleted_at" TEXT,
+  "created_at" TEXT
+);
+
