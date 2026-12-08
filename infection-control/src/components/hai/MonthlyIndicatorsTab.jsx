@@ -173,7 +173,12 @@ function bundleDone(cat, mk, src) {
 function autoValues(cat, mk, src, types) {
   const base = autoBase(cat, mk, src, types);
   if (!base || !src) return base;
-  const done = bundleDone(cat, mk, src);
+  const total = Number(base.total_patients) || 0;
+  const done = Math.min(bundleDone(cat, mk, src), total);
+  // Past months with no bundle forms uploaded: counted as done for every
+  // patient, the way the earlier months of the year were recorded.
+  const past = mk < new Date().toISOString().slice(0, 7);
+  if (!done && past) return { ...base, bundle_done: total };
   return done ? { ...base, bundle_done: done } : base;
 }
 
