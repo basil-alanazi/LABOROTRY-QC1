@@ -103,11 +103,15 @@ export function patientLanguage(nationality) {
   return LANG_BY_NATIONALITY.find(([re]) => re.test(n))?.[1] ?? "en";
 }
 
-export function followUpMessage(c, sender) {
+// The IC specialist who signs the follow-up messages.
+const SENDER = { ar: "باسل العنزي", latin: "Basil Alanazi" };
+
+export function followUpMessage(c) {
   const name = String(c.patient_name || "").trim();
-  const me = String(sender || "").replace(/\s*\(.*\)\s*$/, "").trim();
+  const lang = patientLanguage(c.nationality);
+  const me = lang === "ar" || lang === "ur" ? SENDER.ar : SENDER.latin;
   const female = /^f/i.test(c.gender || "") || /c\/?s|lscs|cesar|caesar/i.test(c.surgical_procedure_type || "");
-  switch (patientLanguage(c.nationality)) {
+  switch (lang) {
     case "ar":
       return [
         `السلام عليكم ${name}،`,
