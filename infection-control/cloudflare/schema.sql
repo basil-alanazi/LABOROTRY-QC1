@@ -1075,3 +1075,26 @@ CREATE TABLE IF NOT EXISTS "ica_visit_findings" (
 );
 CREATE INDEX IF NOT EXISTS "ica_visit_findings_visit_id_idx" ON "ica_visit_findings" ("visit_id");
 
+CREATE TABLE IF NOT EXISTS "hai_ward_devices" (
+  "id" TEXT PRIMARY KEY,
+  "ward" TEXT,
+  "patient_name" TEXT,
+  "mrn" TEXT DEFAULT '',
+  "age" TEXT DEFAULT '',
+  "gender" TEXT DEFAULT '',
+  "admission_date" TEXT,
+  "device" TEXT,
+  "device_other" TEXT DEFAULT '',
+  "insertion_date" TEXT,
+  "removal_date" TEXT,
+  "inserted_by" TEXT DEFAULT '',
+  "notes" TEXT DEFAULT '',
+  "done_by" TEXT DEFAULT '',
+  "updated_by" TEXT,
+  "updated_at" TEXT,
+  "deleted" INTEGER DEFAULT 0,
+  "deleted_by" TEXT,
+  "deleted_at" TEXT,
+  "created_at" TEXT
+);
+

@@ -129,7 +129,7 @@ export default function Layout({ children }) {
         (isAdmin || ["MW", "FW"].includes(String(session?.department || "").trim().toUpperCase())) && {
           to: "/ward-devices",
           icon: ClipboardList,
-          label: "ICU urinary catheters — ward follow-up",
+          label: "Ward devices",
         },
         isAdmin && { to: "/cases", icon: ShieldAlert, label: "Suspected/Confirmed Cases" },
         isAdmin && { to: "/antibiogram", icon: FlaskConical, label: "Antibiogram" },
