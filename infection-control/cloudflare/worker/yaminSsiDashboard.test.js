@@ -57,9 +57,10 @@ const insertForm = store.prepare(
 for (const [id, values, type, deleted] of [
   [1, ["yes","yes","na","yes","yes","yes","yes"], "ssi_bundle", 0],
   [2, ["no","yes","yes","yes","yes","yes","yes"], "ssi_bundle", 0],
-  [3, ["yes"], "ssi_bundle", 0],
+  [3, ["yes","not_documented"], "ssi_bundle", 0],
   [4, [], "ssi_bundle", 1],
   [5, [], "other", 0],
+  [6, ["yes"], "ssi_bundle", 0],
 ]) {
   const sections = [{ fields: { overall_compliance: "yes", comment: "PRIVATE-SYNTHETIC-NOTE" },
     checklist: Object.fromEntries(values.map((value, n) => [keys[n], { value }])) }];
@@ -95,9 +96,13 @@ test("Yamin gets aggregate-only monthly counts without the previous outcome over
   const { data } = JSON.parse(text);
   assert.equal(data.year, year);
   assert.equal(data.months.length, 12);
-  assert.deepEqual(data.months[0], {
-    month: `${year}-01`, operations: 2, flagged: 1, unclassified: 1, compliant: 1, noncompliant: 1, pending: 1,
+  const { checks, ...jan } = data.months[0];
+  assert.deepEqual(jan, {
+    month: `${year}-01`, operations: 2, flagged: 1, unclassified: 1, compliant: 1, noncompliant: 2, pending: 1,
   });
+  assert.deepEqual(checks[0], { key: keys[0], blank: 0, notDocumented: 0, no: 1 });
+  assert.deepEqual(checks[1], { key: keys[1], blank: 1, notDocumented: 1, no: 0 });
+  assert.deepEqual(checks[2], { key: keys[2], blank: 2, notDocumented: 0, no: 0 });
   assert.equal(data.months[11].operations, 1);
   assert.equal(data.months[1].operations, 0);
   assert.equal((await request("y", "invalid")).status, 400);
