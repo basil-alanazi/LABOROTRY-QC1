@@ -6,6 +6,28 @@
 // Filled in page by page — start with the shared layout/login screen and
 // the Employee Health + HAI Surveillance pages, more pages follow.
 export const ar = {
+  // SSI scanned form print preview
+  "Print scan with IPC answers": "طباعة الورقة بإجابات مكافحة العدوى",
+  "Save IPC answers before printing.": "احفظ إجابات مكافحة العدوى قبل الطباعة.",
+  "No saved IPC answers to print.": "لا توجد إجابات محفوظة للطباعة.",
+  "Could not open the scan. Use a PDF up to 25 MB and 50 pages.": "تعذّر فتح المسح. استخدم PDF بحد أقصى ٢٥ ميغابايت و٥٠ صفحة.",
+  "Loading scan…": "جارٍ تحميل الورقة…",
+  "Tap two opposite corners around the IPC section only.": "حدد زاويتين متقابلتين حول قسم مكافحة العدوى فقط.",
+  "Tap the opposite corner of the IPC section.": "حدد الزاوية المقابلة لقسم مكافحة العدوى.",
+  "Select opposite corners around the IPC section.": "حدد زاويتين متقابلتين تحيطان بقسم مكافحة العدوى.",
+  "Choose a saved answer and tap the matching box on the scan. Check the preview before printing.": "اختر إجابة محفوظة وحدد مربعها على الورقة. راجع المعاينة قبل الطباعة.",
+  "Zoom": "التكبير",
+  "Reset placement": "إعادة تحديد المواضع",
+  "Answer to place": "الإجابة المراد وضعها",
+  "If a box is already marked on the original, check it before exporting. Original scan stays unchanged.": "إذا كان المربع معلّمًا على الأصل، راجعه قبل التصدير. المسح الأصلي يبقى كما هو.",
+  "Place the mark inside the selected IPC section.": "ضع العلامة داخل قسم مكافحة العدوى المحدد.",
+  "Could not prepare a PDF copy. The original was not changed.": "تعذّر تجهيز نسخة PDF. لم يتغيّر الأصل.",
+  "IPC scan preview": "معاينة نموذج مكافحة العدوى",
+  "answers placed": "إجابات وُضعت على الورقة",
+  "Preparing PDF…": "جارٍ تجهيز PDF…",
+  "Prepare PDF copy": "تجهيز نسخة PDF",
+  "Open PDF to print": "فتح PDF للطباعة",
+  "Download PDF copy": "تنزيل نسخة PDF",
   // --- SSI charts ---
   "SSI Charts": "رسوم SSI البيانية",
   "Recorded C-sections": "القيصريات المسجلة",

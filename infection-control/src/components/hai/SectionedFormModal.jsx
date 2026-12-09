@@ -1,11 +1,14 @@
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { useLanguage } from "../../lib/i18n.jsx";
 import DateInput from "../DateInput.jsx";
 import { supabase } from "../../lib/supabaseClient";
 
+import { ipcPrintAnswers } from "./ssiIpcPrintLayout.js";
+
+const SsiIpcPrint = lazy(() => import("./SsiIpcPrint.jsx"));
 const SENSITIVITY_OPTIONS = ["", "S", "I", "R", "NT"];
 
-export default function SectionedFormModal({ config, record, onSave, onCancel }) {
+export default function SectionedFormModal({ config, record, onSave, onCancel, canPrintSsi = false }) {
   const { t } = useLanguage();
   const [form, setForm] = useState(() => ({
     header: record?.header ?? {},
@@ -13,6 +16,12 @@ export default function SectionedFormModal({ config, record, onSave, onCancel })
     comments: record?.comments ?? "",
     staff_name: record?.staff_name ?? "",
   }));
+
+  const [showIpcPrint, setShowIpcPrint] = useState(false);
+  const scanPath = record?.header?.scan_path;
+  const printAllowed = canPrintSsi && config.key === "ssi_bundle" && !!record?.id && !!scanPath;
+  const printAnswers = printAllowed ? ipcPrintAnswers(config, record.sections) : [];
+  const printDirty = printAllowed && JSON.stringify(printAnswers) !== JSON.stringify(ipcPrintAnswers(config, form.sections));
 
   function setHeader(key, value) {
     setForm((f) => ({ ...f, header: { ...f.header, [key]: value } }));
@@ -54,6 +63,12 @@ export default function SectionedFormModal({ config, record, onSave, onCancel })
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-4" onClick={onCancel}>
       <div className="flex max-h-[90vh] w-full max-w-5xl flex-col rounded-2xl bg-white shadow-xl" onClick={(e) => e.stopPropagation()}>
+        {showIpcPrint && printAllowed && (
+          <Suspense fallback={<p role="status" className="p-4 text-sm">{t("Loading scan…")}</p>}>
+            <SsiIpcPrint answers={printAnswers} onClose={() => setShowIpcPrint(false)}
+              scanUrl={supabase.storage.from("tracker-attachments").getPublicUrl(scanPath).data.publicUrl} />
+          </Suspense>
+        )}
         <div className="flex items-center justify-between gap-2 border-b border-slate-200 px-5 py-3">
           <div>
             <h3 className="text-base font-semibold text-slate-800">{t(config.label)}</h3>
@@ -119,6 +134,18 @@ export default function SectionedFormModal({ config, record, onSave, onCancel })
               </a>
             )}
           </div>
+
+          {printAllowed && (
+            <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
+              <button type="button" disabled={printDirty || !printAnswers.length}
+                onClick={() => setShowIpcPrint(true)}
+                className="rounded-lg border border-teal-700 px-3 py-1.5 font-semibold text-teal-800 disabled:opacity-50">
+                {t("Print scan with IPC answers")}
+              </button>
+              {printDirty && <span>{t("Save IPC answers before printing.")}</span>}
+              {!printDirty && !printAnswers.length && <span>{t("No saved IPC answers to print.")}</span>}
+            </div>
+          )}
 
           {config.sections.map((section, sIdx) => (
             <div key={sIdx} className="mt-5">
