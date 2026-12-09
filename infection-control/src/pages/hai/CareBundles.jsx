@@ -264,7 +264,8 @@ export default function CareBundles() {
 
       {editing &&
         (isSectioned ? (
-          <SectionedFormModal config={sectionedConfig} record={editing.id ? editing : null} onSave={handleSave} onCancel={() => setEditing(null)} />
+          <SectionedFormModal config={sectionedConfig} record={editing.id ? editing : null} onSave={handleSave} onCancel={() => setEditing(null)}
+            canPrintSsi={isAdmin} />
         ) : (
           <CareBundleFormModal config={config} record={editing.id ? editing : null} onSave={handleSave} onCancel={() => setEditing(null)} />
         ))}
