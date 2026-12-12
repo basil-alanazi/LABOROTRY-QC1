@@ -34,7 +34,7 @@ import {
 import { useAuth } from "../../lib/auth.jsx";
 import { useLanguage } from "../../lib/i18n.jsx";
 import { supabase } from "../../lib/supabaseClient";
-import { ALERT_LOOKBACK_DAYS, addDays, overdueFollowUps, todayIso, unseenOverdue } from "../../pages/hai/ssiFollowUp";
+import { ALERT_LOOKBACK_DAYS, addDays, overdueFollowUps, syncOverdueSeen, todayIso, unseenOverdue } from "../../pages/hai/ssiFollowUp";
 import rabiaLogo from "../../assets/rabia-logo.jpg";
 import { canOpenSsiCharts } from "../../lib/ssiChartsAccess.js";
 
@@ -98,6 +98,7 @@ export default function Layout({ children }) {
       if (!cancelled) setOverdueFollowUpCount(unseenOverdue(overdueFollowUps(data ?? []), session?.username).length);
     }
     loadOverdue();
+    syncOverdueSeen(session?.username); // marks made on other devices
     const interval = setInterval(loadOverdue, 30 * 60 * 1000);
     window.addEventListener("ic-alerts-seen", loadOverdue);
     return () => {

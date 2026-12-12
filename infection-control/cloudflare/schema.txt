@@ -63,3 +63,4 @@ ica_visits|id:u!=@uuid;visit_date:d!;title:s!=;notes:s!=;attachments:j!=[];creat
 ica_visit_findings|id:u!=@uuid;visit_id:u!;department:s!;department_ar:s!=;sort:i!=0;code:s!=;comment_en:s!=;comment_ar:s!=;action_en:s!=;action_ar:s!=;responsible:s!=;target_date:d;closed:b!=false;closed_at:z;closed_by:s;evidence:j!=[];notes:s!=;updated_by:s;updated_at:z;deleted:b!=false;deleted_by:s;deleted_at:z;created_at:z!=@now
 hai_ward_devices|id:u!=@uuid;ward:s!;patient_name:s!;mrn:s!=;age:s!=;gender:s!=;admission_date:d;device:s!;device_other:s!=;insertion_date:d!;removal_date:d;inserted_by:s!=;notes:s!=;done_by:s!=;updated_by:s;updated_at:z;deleted:b!=false;deleted_by:s;deleted_at:z;created_at:z!=@now
 employee_preemployment|id:u!=@uuid;employee_id:u!;data:j!={};entered_by:s;updated_by:s;updated_at:z;deleted:b!=false;deleted_by:s;deleted_at:z;created_at:z!=@now
+user_seen|id:u!=@uuid;username:s!;kind:s!;item_key:s!;seen_at:z!=@now

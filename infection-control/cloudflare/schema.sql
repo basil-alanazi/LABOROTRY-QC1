@@ -1111,3 +1111,11 @@ CREATE TABLE IF NOT EXISTS "employee_preemployment" (
   "created_at" TEXT
 );
 
+CREATE TABLE IF NOT EXISTS "user_seen" (
+  "id" TEXT PRIMARY KEY,
+  "username" TEXT,
+  "kind" TEXT,
+  "item_key" TEXT,
+  "seen_at" TEXT
+);
+

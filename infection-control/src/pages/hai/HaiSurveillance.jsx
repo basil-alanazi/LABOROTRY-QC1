@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import PrintRecordButton from "../../components/PrintRecord.jsx";
+import { useSeen } from "../../lib/seen.js";
 import { AlertTriangle, Check, FileSpreadsheet, MessageCircle, FileText, Pencil, Plus, Trash2, UserPlus } from "lucide-react";
 import { supabase } from "../../lib/supabaseClient";
 import { useAuth } from "../../lib/auth.jsx";
@@ -448,6 +450,15 @@ export default function HaiSurveillance() {
   // Missed post-op visits — shown to the owner and IC accounts only.
   const overdueVisits = useMemo(() => (isAdmin ? overdueFollowUps(ssiCases) : []), [ssiCases, isAdmin]);
   const [seenTick, setSeenTick] = useState(0);
+  // alerts marked seen on another device (or another tab) count here too
+  useEffect(() => {
+    const on = () => setSeenTick((n) => n + 1);
+    window.addEventListener("ic-alerts-seen", on);
+    return () => window.removeEventListener("ic-alerts-seen", on);
+  }, []);
+  const [possibleSeen, markPossibleSeen] = useSeen(session?.username, "possible_ssi");
+  const [showSeenPossible, setShowSeenPossible] = useState(false);
+  const possibleKey = ({ c, hits }) => `${c.id}:${hits.map((h) => h.visit).join(",")}`;
   const unseenVisits = useMemo(() => unseenOverdue(overdueVisits, session?.username), [overdueVisits, session?.username, seenTick]); // eslint-disable-line react-hooks/exhaustive-deps
   // Possible SSI from the follow-up visits (purulent discharge, or 3+ other
   // signs) — shown to the IC team in its own box; the records stay as they are.
@@ -1172,27 +1183,36 @@ export default function HaiSurveillance() {
         </button>
       )}
 
-      {tab === "ssi" && isAdmin && possibleSsiCases.length > 0 && (
+      {tab === "ssi" && isAdmin && possibleSsiCases.length > 0 && possibleSsiCases.every((x) => possibleSeen.has(possibleKey(x))) && !showSeenPossible && (
+        <button type="button" onClick={() => setShowSeenPossible(true)} className="w-fit text-xs font-medium text-slate-500 underline decoration-dotted hover:text-slate-700">
+          {possibleSsiCases.length} {t("possible SSI cases (already seen) — show")}
+        </button>
+      )}
+      {tab === "ssi" && isAdmin && possibleSsiCases.some((x) => showSeenPossible || !possibleSeen.has(possibleKey(x))) && (
         <div className="rounded-xl border-2 border-red-300 bg-white">
           <div className="flex items-center gap-2 border-b border-red-100 bg-red-50 px-4 py-2 text-sm font-semibold text-red-800">
             <AlertTriangle className="h-4 w-4" />
-            {t("Possible SSI — review")} ({possibleSsiCases.length})
+            {t("Possible SSI — review")} ({possibleSsiCases.filter((x) => !possibleSeen.has(possibleKey(x))).length} {t("new")})
+            <button type="button" onClick={() => setShowSeenPossible((v) => !v)} className="ms-auto text-xs font-normal text-red-700 underline decoration-dotted">
+              {showSeenPossible ? t("Hide seen") : t("Show seen too")}
+            </button>
             <span className="text-xs font-normal text-red-700">{t("A follow-up visit with purulent discharge, or 3 or more other signs. The records are not changed.")}</span>
           </div>
           <div className="overflow-x-auto">
             <table className="w-full text-xs">
               <thead className="text-slate-500">
                 <tr>
-                  {["Patient Name", "MRN", "Date of surgery", "Doctor", "Visit", "Findings", "SSI marked", "WhatsApp"].map((h) => (
+                  {["Patient Name", "MRN", "Date of surgery", "Doctor", "Visit", "Findings", "SSI marked", "WhatsApp", ""].map((h) => (
                     <th key={h} className="px-3 py-1.5 text-start font-medium">{t(h)}</th>
                   ))}
                 </tr>
               </thead>
               <tbody>
-                {possibleSsiCases.map(({ c, hits }) => {
+                {possibleSsiCases.filter((x) => showSeenPossible || !possibleSeen.has(possibleKey(x))).map(({ c, hits }) => {
                   const wa = whatsappLink(c.mobile, followUpMessage(c, session?.displayName || session?.username));
+                  const seenIt = possibleSeen.has(possibleKey({ c, hits }));
                   return (
-                    <tr key={c.id} className="border-t border-slate-100 align-top">
+                    <tr key={c.id} className={`border-t border-slate-100 align-top ${seenIt ? "opacity-60" : ""}`}>
                       <td className="px-3 py-1.5 font-medium text-slate-800">{c.patient_name}</td>
                       <td className="px-3 py-1.5">{c.mrn}</td>
                       <td className="px-3 py-1.5">{fmtDate(c.date_of_procedure)}</td>
@@ -1212,6 +1232,16 @@ export default function HaiSurveillance() {
                           </a>
                         ) : (
                           <span className="text-slate-300">—</span>
+                        )}
+                      </td>
+                      <td className="px-3 py-1.5">
+                        {seenIt ? (
+                          <span className="text-[11px] text-slate-400">{t("Seen")}</span>
+                        ) : (
+                          <button type="button" onClick={() => markPossibleSeen([possibleKey({ c, hits })])} className="inline-flex items-center gap-1 rounded-lg border border-slate-300 px-2 py-1 text-[11px] font-semibold text-slate-600 hover:bg-slate-50">
+                            <Check className="h-3.5 w-3.5" />
+                            {t("Seen")}
+                          </button>
                         )}
                       </td>
                     </tr>
@@ -1796,11 +1826,14 @@ function IcuRow({ p, icuTypes, isAdmin, onFieldChange, onFieldBlurSave, onSaveRo
       </td>
       <td className={`px-1.5 py-0.5 ${rowBg}`}><GridText value={p.comments} onChange={(e) => onFieldChange({ comments: e.target.value })} onBlur={onFieldBlurSave} disabled={!editing} className={`min-w-[7rem] ${dischargeBg}`} /></td>
       <td className={`px-1.5 py-0.5 ${rowBg}`}>
-        {isAdmin && (
-          <button onClick={onRemove} className="rounded-lg p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-600">
-            <Trash2 className="h-4 w-4" />
-          </button>
-        )}
+        <div className="flex items-center">
+          <PrintRecordButton title="ICU Surveillance — patient record" record={p} />
+          {isAdmin && (
+            <button onClick={onRemove} className="rounded-lg p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-600">
+              <Trash2 className="h-4 w-4" />
+            </button>
+          )}
+        </div>
       </td>
     </tr>
   );
@@ -2353,9 +2386,12 @@ function SsiRow({
 
       <td className="px-1.5 py-0.5"><GridText value={c.comments} onChange={(e) => onFieldChange({ comments: e.target.value })} onBlur={onFieldBlurSave} disabled={!editing} className="min-w-[7rem]" /></td>
       <td className="px-1.5 py-0.5">
-        <button onClick={onRemove} className="rounded-lg p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-600">
-          <Trash2 className="h-4 w-4" />
-        </button>
+        <div className="flex items-center">
+          <PrintRecordButton title="SSI Surveillance — patient record" record={c} />
+          <button onClick={onRemove} className="rounded-lg p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-600">
+            <Trash2 className="h-4 w-4" />
+          </button>
+        </div>
       </td>
     </tr>
   );
@@ -2579,11 +2615,14 @@ function ObRow({ c, session, isAdmin, onFieldChange, onFieldBlurSave, onSaveRow,
       </td>
       <td className="px-1.5 py-0.5"><GridText value={c.comments} onChange={(e) => onFieldChange({ comments: e.target.value })} onBlur={onFieldBlurSave} disabled={!editing} className="min-w-[8rem]" /></td>
       <td className="px-1.5 py-0.5">
-        {isAdmin && (
-          <button onClick={onRemove} className="rounded-lg p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-600">
-            <Trash2 className="h-4 w-4" />
-          </button>
-        )}
+        <div className="flex items-center">
+          <PrintRecordButton title="OB/GYN Surveillance — patient record" record={c} />
+          {isAdmin && (
+            <button onClick={onRemove} className="rounded-lg p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-600">
+              <Trash2 className="h-4 w-4" />
+            </button>
+          )}
+        </div>
       </td>
     </tr>
   );

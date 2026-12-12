@@ -223,6 +223,15 @@ export function checkAccess(q, session) {
     throw new ApiError("Not signed in", "AUTH");
   }
 
+  // "Seen" marks on alerts: every account reads and writes only its own.
+  if (q.table === "user_seen") {
+    const op = q.op || "select";
+    const me = session.u;
+    if (op === "select" && eqValue(q, "username") === me) return;
+    if ((op === "insert" || op === "upsert") && [].concat(q.payload || []).every((r) => r && r.username === me)) return;
+    forbid("Only your own seen marks");
+  }
+
   if (q.table === "material_requests" && !ADMIN_ROLES.has(session.role)) {
     if (materialAllowed(q, session)) return;
     forbid("This account can only open its own department's material requests");
