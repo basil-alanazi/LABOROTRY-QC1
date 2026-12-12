@@ -1,3 +1,4 @@
+import { markSeen, seenNow, syncSeen } from "../../lib/seen.js";
 // OB/GYN post-op follow-up schedule for SSI cases: the 1st visit is due
 // within 10 days of the surgery, the 2nd within 20 and the 3rd within 30.
 // A visit counts as done once its date is filled in (and not in the future).
@@ -210,25 +211,15 @@ export const WHATSAPP_FROM = "2026-12-01";
 // --- "Seen" alerts ----------------------------------------------------------
 // Overdue visits the IC user has already opened don't count in the badge any
 // more; new ones do. Kept in this browser (per account).
-const seenKey = (user) => `ic_seen_overdue_${user || ""}`;
+// Kept per account in the database (lib/seen.js, kind "overdue"), so an
+// alert read on one device stays read on the others.
 const alertId = (v) => `${v.case.id}:${v.index}`;
 export function unseenOverdue(list, user) {
-  let seen = [];
-  try {
-    seen = JSON.parse(localStorage.getItem(seenKey(user)) || "[]");
-  } catch {
-    seen = [];
-  }
-  const s = new Set(seen);
+  const s = seenNow(user, "overdue");
   return list.filter((v) => !s.has(alertId(v)));
 }
 export function markOverdueSeen(list, user) {
-  try {
-    const cur = new Set(JSON.parse(localStorage.getItem(seenKey(user)) || "[]"));
-    list.forEach((v) => cur.add(alertId(v)));
-    localStorage.setItem(seenKey(user), JSON.stringify([...cur].slice(-3000)));
-    window.dispatchEvent(new Event("ic-alerts-seen"));
-  } catch {
-    /* storage unavailable: the alert just stays */
-  }
+  markSeen(user, "overdue", list.map(alertId));
 }
+export const syncOverdueSeen = (user) => syncSeen(user, "overdue");
+

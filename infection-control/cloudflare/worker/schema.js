@@ -944,4 +944,10 @@ export const TABLES = {"agreement_tracker":{"cols":{"id":{"t":"u","nn":1,"def":"
 "deleted_by":{"t":"s"},
 "deleted_at":{"t":"z"},
 "created_at":{"t":"z","nn":1,"def":"@now"}},
+"unique":[]},
+"user_seen":{"cols":{"id":{"t":"u","nn":1,"def":"@uuid"},
+"username":{"t":"s","nn":1},
+"kind":{"t":"s","nn":1},
+"item_key":{"t":"s","nn":1},
+"seen_at":{"t":"z","nn":1,"def":"@now"}},
 "unique":[]}};

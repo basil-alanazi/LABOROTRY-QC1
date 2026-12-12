@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import PrintRecordButton from "../../components/PrintRecord.jsx";
 import { AlertTriangle, CheckCircle2, ChevronDown, ChevronUp, FileSpreadsheet, FileText, Paperclip, Plus, Trash2, Upload } from "lucide-react";
 import { supabase } from "../../lib/supabaseClient";
 import { useAuth } from "../../lib/auth.jsx";
@@ -349,6 +350,7 @@ function CaseRow({ c, expanded, onToggle, onDelete, onToggleNotRequired, onUploa
           </span>
         </td>
         <td className="flex items-center justify-end gap-1 px-4 py-2">
+          <PrintRecordButton title="Suspected / Confirmed Case — record" record={c} />
           <button onClick={onDelete} className="rounded-lg p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-600">
             <Trash2 className="h-4 w-4" />
           </button>

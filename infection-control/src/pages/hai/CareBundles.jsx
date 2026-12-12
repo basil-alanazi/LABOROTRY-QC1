@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Plus, Trash2 } from "lucide-react";
+import { Check, Plus, Trash2 } from "lucide-react";
 import { supabase } from "../../lib/supabaseClient";
 import { useAuth } from "../../lib/auth.jsx";
 import { useLanguage } from "../../lib/i18n.jsx";
@@ -10,6 +10,8 @@ import { SECTIONED_FORMS, getSectionedFormConfig } from "../../components/hai/se
 import CareBundleFormModal from "../../components/hai/CareBundleFormModal";
 import SectionedFormModal from "../../components/hai/SectionedFormModal";
 import BundleCompliance from "./BundleCompliance.jsx";
+import PrintRecordButton, { BundleExtra } from "../../components/PrintRecord.jsx";
+import { useSeen } from "../../lib/seen.js";
 import { planBundleSync } from "./bundleSync.js";
 import { ssiIpcStatus } from "./bundleStats.js";
 import { AUDIT_LABELS, bundleAudit } from "./bundleAudit.js";
@@ -248,11 +250,14 @@ export default function CareBundles() {
                     {st ? <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${st[1]}`}>{t(st[2])}</span> : "—"}
                   </td>
                   <td className="px-3 py-2 text-end">
-                    {isAdmin && (
-                      <button onClick={() => handleDelete(row)} className="text-slate-300 hover:text-red-500">
-                        <Trash2 className="h-4 w-4" />
-                      </button>
-                    )}
+                    <div className="flex items-center justify-end gap-1">
+                      <PrintRecordButton title={`${t(activeConfig.label)} — ${row.header?.patient_name || ""}`} record={row} extra={<BundleExtra form={row} config={activeConfig} />} />
+                      {isAdmin && (
+                        <button onClick={() => handleDelete(row)} className="text-slate-300 hover:text-red-500">
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      )}
+                    </div>
                   </td>
                 </tr>
                 );
@@ -273,10 +278,16 @@ export default function CareBundles() {
 }
 
 // Only the Owner sees this: checks that look filled without really checking.
+const auditKey = (a) => `${a.form?.id || a.user}:${a.kind}:${a.detail}`;
 function OwnerAudit({ audit }) {
   const { t } = useLanguage();
+  const { session } = useAuth();
   const [open, setOpen] = useState(false);
-  const n = audit.alerts.length;
+  const [showDone, setShowDone] = useState(false);
+  const [verified, markVerified] = useSeen(session?.username, "bundle_audit");
+  const pending = audit.alerts.filter((a) => !verified.has(auditKey(a)));
+  const shown = showDone ? audit.alerts : pending;
+  const n = pending.length;
   return (
     <div className={`rounded-2xl border p-3 ${n ? "border-red-200 bg-red-50/60" : "border-slate-200 bg-white"}`}>
       <button type="button" onClick={() => setOpen((v) => !v)} className="flex w-full items-center gap-2 text-start">
@@ -286,26 +297,40 @@ function OwnerAudit({ audit }) {
       </button>
       {open && (
         <div className="mt-3 flex flex-col gap-3">
-          {n === 0 ? (
+          <label className="flex w-fit items-center gap-1.5 text-[11px] text-slate-500">
+            <input type="checkbox" checked={showDone} onChange={(e) => setShowDone(e.target.checked)} />
+            {t("Show verified too")} ({audit.alerts.length - n})
+          </label>
+          {shown.length === 0 ? (
             <p className="text-xs text-slate-500">{t("Nothing suspicious so far.")}</p>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full border-collapse text-xs">
                 <thead>
                   <tr className="bg-white/70 text-slate-500">
-                    {["Alert", "Account", "Patient", "Bundle", "Details"].map((h) => (
+                    {["Alert", "Account", "Patient", "Bundle", "Details", ""].map((h) => (
                       <th key={h} className="border border-slate-200 px-2 py-1 text-start font-semibold">{t(h)}</th>
                     ))}
                   </tr>
                 </thead>
                 <tbody>
-                  {audit.alerts.map((a, i) => (
-                    <tr key={i} className="bg-white">
+                  {shown.map((a, i) => (
+                    <tr key={i} className={`bg-white ${verified.has(auditKey(a)) ? "opacity-60" : ""}`}>
                       <td className="border border-slate-200 px-2 py-1 font-semibold text-red-700">{t(AUDIT_LABELS[a.kind])}</td>
                       <td className="border border-slate-200 px-2 py-1">{a.user}</td>
                       <td className="border border-slate-200 px-2 py-1">{a.patient}{a.file ? ` (${a.file})` : ""}</td>
                       <td className="border border-slate-200 px-2 py-1">{t(a.type)}</td>
                       <td className="border border-slate-200 px-2 py-1 text-slate-600">{a.detail}</td>
+                      <td className="border border-slate-200 px-2 py-1">
+                        {verified.has(auditKey(a)) ? (
+                          <span className="text-[11px] text-slate-400">{t("Verified")}</span>
+                        ) : (
+                          <button type="button" onClick={() => markVerified([auditKey(a)])} className="inline-flex items-center gap-1 rounded border border-slate-300 px-1.5 py-0.5 text-[11px] font-semibold text-slate-600 hover:bg-slate-50">
+                            <Check className="h-3 w-3" />
+                            {t("Verified")}
+                          </button>
+                        )}
+                      </td>
                     </tr>
                   ))}
                 </tbody>
