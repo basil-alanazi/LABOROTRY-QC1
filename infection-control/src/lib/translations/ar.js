@@ -238,6 +238,8 @@ export const ar = {
   "MV Day": "يوم التنفس الصناعي",
   "No daily entries yet for this patient.": "لا توجد إدخالات يومية بعد لهذا المريض.",
   "Add Day": "إضافة يوم",
+  "Adding a missed day": "إضافة يوم فات تسجيله",
+  "Date cannot be in the future": "التاريخ ما يصير في المستقبل",
   "Device-associated events (CLABSI/CAUTI/VAE) across ICU/NICU, with daily VAE monitoring.":
     "أحداث مرتبطة بالأجهزة (CLABSI/CAUTI/VAE) عبر العناية المركزة وحديثي الولادة، مع ترصد يومي لـ VAE.",
   "of the admitted patients have a detected HAI event": "من المرضى المقيمين لديهم حدث عدوى مكتشف",

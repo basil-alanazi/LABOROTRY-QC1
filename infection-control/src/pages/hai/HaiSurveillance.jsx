@@ -615,10 +615,10 @@ export default function HaiSurveillance() {
   function updateVaeField(id, patch) {
     setVaeRows((prev) => prev.map((r) => (r.id === id ? { ...r, ...patch } : r)));
   }
-  async function addVaeDay(icuSurveillanceId, nextMvDay) {
+  async function addVaeDay(icuSurveillanceId, nextMvDay, date) {
     const { error } = await supabase.from("hai_vae_monitoring").insert({
       icu_surveillance_id: icuSurveillanceId,
-      date: todayStr(),
+      date: date || todayStr(),
       mv_day: nextMvDay,
       recorded_by: session?.username,
     });
@@ -626,7 +626,7 @@ export default function HaiSurveillance() {
     loadAll();
   }
   async function saveVaeDay(r) {
-    await supabase
+    const { error } = await supabase
       .from("hai_vae_monitoring")
       .update({
         date: r.date,
@@ -647,6 +647,10 @@ export default function HaiSurveillance() {
         updated_in_seha: !!r.updated_in_seha,
       })
       .eq("id", r.id);
+    if (error) {
+      flash({ type: "error", text: /duplicate|unique/i.test(error.message) ? "A row for this date already exists" : "Could not save: " + error.message });
+      loadAll();
+    }
   }
   async function removeVaeDay(r) {
     if (!confirm(`Remove the ${fmtDate(r.date)} entry?`)) return;
@@ -1888,13 +1892,38 @@ function VaeMonitoringTab({ patients, vaeRows, pediatricIcuTypes, session, isAdm
   const selected = patients.find((p) => p.id === selectedId);
   const isPediatric = !!selected && (pediatricIcuTypes ?? []).includes(selected.icu_type);
   const days = useMemo(
-    () => vaeRows.filter((r) => r.icu_surveillance_id === selectedId).sort((a, b) => (a.mv_day > b.mv_day ? 1 : -1)),
+    () => vaeRows.filter((r) => r.icu_surveillance_id === selectedId).sort((a, b) => String(a.date).localeCompare(String(b.date)) || (a.mv_day > b.mv_day ? 1 : -1)),
     [vaeRows, selectedId]
   );
 
+  // A day the RT forgot can be added later: pick its date. The first date
+  // without a row (from the ventilation start up to today) is suggested.
+  const taken = useMemo(() => new Set(days.map((d) => d.date)), [days]);
+  const firstMissing = useMemo(() => {
+    const today = todayStr();
+    const start = selected?.ventilator_insertion || days[0]?.date || today;
+    const d = new Date(start + "T00:00:00Z");
+    for (let i = 0; i < 400; i++) {
+      const s = d.toISOString().slice(0, 10);
+      if (s > today) break;
+      if (!taken.has(s)) return s;
+      d.setUTCDate(d.getUTCDate() + 1);
+    }
+    return today;
+  }, [selected, days, taken]);
+  const [addDate, setAddDate] = useState("");
+  useEffect(() => setAddDate(""), [selectedId]);
+  const dateToAdd = addDate || firstMissing;
+
   function handleAddDay() {
-    const nextDay = days.length ? Math.max(...days.map((d) => d.mv_day)) + 1 : 1;
-    onAddDay(selectedId, nextDay);
+    if (taken.has(dateToAdd)) return flash({ type: "error", text: "A row for this date already exists" });
+    if (dateToAdd > todayStr()) return flash({ type: "error", text: "Date cannot be in the future" });
+    // MV day = days since ventilation started (day 1 = start date), else next number.
+    const start = selected?.ventilator_insertion;
+    const fromStart = start ? Math.round((Date.parse(dateToAdd) - Date.parse(start)) / 86400000) + 1 : 0;
+    const nextDay = fromStart >= 1 ? fromStart : days.length ? Math.max(...days.map((d) => Number(d.mv_day) || 0)) + 1 : 1;
+    onAddDay(selectedId, nextDay, dateToAdd);
+    setAddDate("");
   }
 
   function handleToggle(d, field, checked) {
@@ -1934,11 +1963,16 @@ function VaeMonitoringTab({ patients, vaeRows, pediatricIcuTypes, session, isAdm
             </p>
           )}
 
-          <div>
+          <div className="flex flex-wrap items-center gap-2">
+            <label className="flex items-center gap-1.5 text-xs text-slate-600">
+              {t("Date")}
+              <DateInput className="input w-40" value={dateToAdd} max={todayStr()} onChange={(e) => setAddDate(e.target.value)} />
+            </label>
             <button onClick={handleAddDay} className="flex items-center gap-1 rounded-lg bg-teal-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-teal-700">
               <Plus className="h-3.5 w-3.5" />
               {t("Add Day")}
             </button>
+            {dateToAdd !== todayStr() && <span className="text-[11px] text-amber-700">{t("Adding a missed day")}</span>}
           </div>
 
           <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm">
