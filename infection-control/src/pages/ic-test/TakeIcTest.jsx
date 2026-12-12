@@ -37,6 +37,23 @@ export default function TakeIcTest() {
   const [retakeError, setRetakeError] = useState("");
   const answersRef = useRef({});
   const [, setTick] = useState(0); // re-render after choosing an answer
+  // Questions in Arabic or English (the person's choice, remembered on this phone)
+  const [qLang, setQLang] = useState(() => {
+    try {
+      return localStorage.getItem("ic_test_lang") === "ar" ? "ar" : "en";
+    } catch {
+      return "en";
+    }
+  });
+  function switchLang() {
+    const next = qLang === "ar" ? "en" : "ar";
+    setQLang(next);
+    try {
+      localStorage.setItem("ic_test_lang", next);
+    } catch {
+      /* not saved */
+    }
+  }
   const leftRef = useRef(0);
   const reasonsRef = useRef([]); // how the person left the test (tab / app / closed...)
   const finishingRef = useRef(false);
@@ -295,6 +312,19 @@ export default function TakeIcTest() {
               <li>Stay on this page. Leaving it even once — switching apps, split screen, pop-up windows, closing full screen, notifications or going back — ends the test and submits your answers.</li>
               <li>Turn on Do Not Disturb before you start so calls and messages don&apos;t end your test.</li>
             </ul>
+            <div className="flex items-center gap-2 text-sm text-slate-600">
+              <span>Questions language / لغة الأسئلة:</span>
+              <div className="flex rounded-lg border border-slate-200 p-0.5 text-xs">
+                {[
+                  ["en", "English"],
+                  ["ar", "عربي"],
+                ].map(([k, l]) => (
+                  <button key={k} type="button" onClick={() => qLang !== k && switchLang()} className={`rounded-md px-3 py-1 font-semibold ${qLang === k ? "bg-teal-600 text-white" : "text-slate-500"}`}>
+                    {l}
+                  </button>
+                ))}
+              </div>
+            </div>
             {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-center text-sm text-red-700">{error}</p>}
             <button onClick={startTest} disabled={starting} className="rounded-lg bg-teal-600 px-6 py-2.5 text-sm font-semibold text-white hover:bg-teal-700 disabled:opacity-50">
               {starting ? "Starting..." : "Start Test"}
@@ -308,6 +338,9 @@ export default function TakeIcTest() {
               <span>
                 Question {index + 1} / {total}
               </span>
+              <button type="button" onClick={switchLang} className="rounded-md border border-amber-300 bg-white px-2 py-0.5 text-xs font-semibold text-amber-800 hover:bg-amber-100">
+                {qLang === "ar" ? "English" : "عربي"}
+              </button>
               <span className={`flex items-center gap-1 ${secondsLeft <= 60 ? "text-red-600" : ""}`}>
                 <Clock className="h-4 w-4" />
                 {Math.floor(secondsLeft / 60)}:{String(secondsLeft % 60).padStart(2, "0")}
@@ -322,8 +355,10 @@ export default function TakeIcTest() {
                   </span>
                 ))}
               </div>
-              <p className="relative mb-3 text-sm font-medium text-slate-800">{q.text}</p>
-              <div className="relative flex flex-col gap-1.5">
+              <p dir={qLang === "ar" && q.text_ar ? "rtl" : "ltr"} className="relative mb-3 text-sm font-medium text-slate-800">
+                {qLang === "ar" && q.text_ar ? q.text_ar : q.text}
+              </p>
+              <div dir={qLang === "ar" && q.text_ar ? "rtl" : "ltr"} className="relative flex flex-col gap-1.5">
                 {q.options.map((o) => (
                   <button
                     type="button"
@@ -336,7 +371,7 @@ export default function TakeIcTest() {
                       answersRef.current[q.id] === o.i ? "border-teal-500 bg-teal-50 text-teal-800" : "border-slate-200 text-slate-600 hover:bg-slate-50"
                     }`}
                   >
-                    {o.text}
+                    {qLang === "ar" && o.text_ar ? o.text_ar : o.text}
                   </button>
                 ))}
               </div>

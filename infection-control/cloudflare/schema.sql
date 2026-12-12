@@ -615,7 +615,9 @@ CREATE TABLE IF NOT EXISTS "ic_test_questions" (
   "correct_index" INTEGER,
   "sort_order" INTEGER DEFAULT 0,
   "active" INTEGER DEFAULT 1,
-  "created_at" TEXT
+  "created_at" TEXT,
+  "question_text_ar" TEXT,
+  "options_ar" TEXT
 );
 
 CREATE TABLE IF NOT EXISTS "ic_test_sets" (
