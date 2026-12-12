@@ -97,7 +97,7 @@ async function questionPool(env, set, emp) {
   const depts = [set.department];
   if (isNurse(emp) && set.department !== NURSING_POOL) depts.push(NURSING_POOL);
   const marks = depts.map(() => "?").join(",");
-  const { results } = await env.DB.prepare(`SELECT id, question_text, options FROM ic_test_questions WHERE department IN (${marks}) AND active = 1`).bind(...depts).all();
+  const { results } = await env.DB.prepare(`SELECT id, question_text, options, question_text_ar, options_ar FROM ic_test_questions WHERE department IN (${marks}) AND active = 1`).bind(...depts).all();
   return results || [];
 }
 
@@ -173,7 +173,17 @@ async function start(env, body) {
   return {
     attempt_id: id,
     test_seconds: TEST_SECONDS,
-    questions: picked.map((q) => ({ id: q.id, text: q.question_text, options: shuffle(parseList(q.options).map((text, i) => ({ i, text }))) })),
+    // Arabic text where it exists (shown when the person switches language);
+    // the answer is the option index either way.
+    questions: picked.map((q) => {
+      const ar = parseList(q.options_ar);
+      return {
+        id: q.id,
+        text: q.question_text,
+        text_ar: q.question_text_ar || null,
+        options: shuffle(parseList(q.options).map((text, i) => ({ i, text, text_ar: ar[i] || null }))),
+      };
+    }),
   };
 }
 
