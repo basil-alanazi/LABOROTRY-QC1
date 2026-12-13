@@ -13,6 +13,12 @@ import { FOLLOW_UP_LABELS, followUpStatus, overdueFollowUps, addDays, todayIso, 
 import DateInput from "../../components/DateInput.jsx";
 
 const todayStr = () => new Date().toISOString().slice(0, 10);
+// VAE (IVAC) temperature: typed in °C; <36 or >38 counts as abnormal.
+const tempValue = (v) => (v === "" || v == null || isNaN(Number(v)) ? null : Number(v));
+const tempIsAbnormal = (v) => {
+  const n = tempValue(v);
+  return n != null && (n < 36 || n > 38);
+};
 // Rows already marked "Updated in Seha" sink to the bottom, so whoever's
 // still waiting on an update stays on top. Stable sort keeps everything
 // else in its existing order.
@@ -636,7 +642,8 @@ export default function HaiSurveillance() {
         daily_min_map: r.daily_min_map === "" ? null : Number(r.daily_min_map),
         ped_vae: !!r.ped_vae,
         vac_date_of_event: r.vac_date_of_event || null,
-        temp_abnormal: !!r.temp_abnormal,
+        temperature: tempValue(r.temperature),
+        temp_abnormal: tempValue(r.temperature) != null ? tempIsAbnormal(r.temperature) : !!r.temp_abnormal,
         wbc_abnormal: !!r.wbc_abnormal,
         new_antimicrobial: !!r.new_antimicrobial,
         qad: r.qad === "" ? null : Number(r.qad),
@@ -2006,7 +2013,7 @@ function VaeMonitoringTab({ patients, vaeRows, pediatricIcuTypes, session, isAdm
                     <th className="whitespace-nowrap border-l-2 border-slate-800 px-1.5 py-0.5 font-medium">Daily Min PEEP</th>
                     <th className="whitespace-nowrap px-1.5 py-0.5 font-medium">Daily Min FiO2</th>
                     <th className="whitespace-nowrap px-1.5 py-0.5 font-medium">Date of Event</th>
-                    <th className="whitespace-nowrap border-l-2 border-slate-800 px-1.5 py-0.5 font-medium">Temp &lt;36°C or &gt;38°C</th>
+                    <th className="whitespace-nowrap border-l-2 border-slate-800 px-1.5 py-0.5 font-medium">{t("Temperature (°C)")}</th>
                     <th className="whitespace-nowrap px-1.5 py-0.5 font-medium">WBC ≤4,000 or ≥12,000</th>
                     <th className="whitespace-nowrap px-1.5 py-0.5 font-medium">New Antimicrobial Agent</th>
                     <th className="whitespace-nowrap px-1.5 py-0.5 font-medium">QAD</th>
@@ -2107,7 +2114,16 @@ function VaeRow({ d, index, isAdmin, onFieldChange, onFieldBlurSave, onToggle, o
       <td className="px-1.5 py-0.5"><GridText value={d.daily_min_fio2 ?? ""} onChange={(e) => onFieldChange({ daily_min_fio2: e.target.value })} onBlur={onFieldBlurSave} disabled={!editing} className="min-w-[5rem]" /></td>
       <td className="px-1.5 py-0.5"><GridDate value={d.vac_date_of_event} onChange={(e) => onFieldChange({ vac_date_of_event: e.target.value })} onBlur={onFieldBlurSave} disabled={!editing} /></td>
 
-      <td className="px-1.5 py-0.5 text-center border-l-2 border-slate-800"><input type="checkbox" disabled={!editing} checked={!!d.temp_abnormal} onChange={(e) => onToggle("temp_abnormal", e.target.checked)} /></td>
+      <td className="px-1.5 py-0.5 border-l-2 border-slate-800">
+        <GridText
+          value={d.temperature ?? ""}
+          onChange={(e) => onFieldChange({ temperature: e.target.value })}
+          onBlur={onFieldBlurSave}
+          disabled={!editing}
+          placeholder={d.temp_abnormal && tempValue(d.temperature) == null ? "<36 / >38" : "°C"}
+          className={`min-w-[4.5rem] ${(tempValue(d.temperature) != null ? tempIsAbnormal(d.temperature) : d.temp_abnormal) ? "bg-red-100 font-semibold text-red-700" : ""}`}
+        />
+      </td>
       <td className="px-1.5 py-0.5 text-center"><input type="checkbox" disabled={!editing} checked={!!d.wbc_abnormal} onChange={(e) => onToggle("wbc_abnormal", e.target.checked)} /></td>
       <td className="px-1.5 py-0.5 text-center"><input type="checkbox" disabled={!editing} checked={!!d.new_antimicrobial} onChange={(e) => onToggle("new_antimicrobial", e.target.checked)} /></td>
       <td className="px-1.5 py-0.5"><GridText value={d.qad ?? ""} onChange={(e) => onFieldChange({ qad: e.target.value })} onBlur={onFieldBlurSave} disabled={!editing} className="min-w-[3.5rem]" /></td>

@@ -470,6 +470,7 @@ CREATE TABLE IF NOT EXISTS "hai_vae_monitoring" (
   "updated_in_seha" INTEGER DEFAULT 0,
   "daily_min_map" REAL,
   "ped_vae" INTEGER DEFAULT 0,
+  "temperature" REAL,
   UNIQUE ("icu_surveillance_id", "date")
 );
 
