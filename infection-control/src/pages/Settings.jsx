@@ -1300,10 +1300,10 @@ export default function Settings() {
                   <label className="flex items-center gap-1.5 text-xs text-slate-500 sm:col-span-5 sm:pl-5">
                     {t("Assigned doctor — if set, this account only ever sees that doctor's own By Doctor follow-up tracker (not All Patients, not other doctors):")}
                     <input
-                      className="input w-56"
+                      className="input w-72"
                       value={u.ssi_doctor || ""}
                       onChange={(e) => updateUserField(u.id, { ssi_doctor: e.target.value })}
-                      placeholder={t("e.g. Dr.Jamila — blank = all doctors")}
+                      placeholder={t("e.g. Dr.Jamila — several: Dr.A, Dr.B, Dr.C — blank = all doctors")}
                     />
                   </label>
                 )}

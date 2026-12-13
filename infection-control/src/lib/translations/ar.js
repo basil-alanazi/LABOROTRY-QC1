@@ -672,6 +672,7 @@ export const ar = {
   "Assigned doctor — if set, this account only ever sees that doctor's own By Doctor follow-up tracker (not All Patients, not other doctors):":
     "الطبيب المعيّن — إذا حُدد، يرى هذا الحساب فقط متابعة ذلك الطبيب (وليس كل المرضى أو أطباء آخرين):",
   "e.g. Dr.Jamila — blank = all doctors": "مثال: د.جميلة — فارغ = كل الأطباء",
+  "e.g. Dr.Jamila — several: Dr.A, Dr.B, Dr.C — blank = all doctors": "مثال: د.جميلة — أكثر من طبيب: د.أ, د.ب, د.ج — فارغ = كل الأطباء",
   "Username": "اسم المستخدم",
   "Assigned doctor (optional):": "الطبيب المعيّن (اختياري):",
   "e.g. Dr.Jamila — leave blank to see all doctors": "مثال: د.جميلة — اتركه فارغًا لرؤية كل الأطباء",
