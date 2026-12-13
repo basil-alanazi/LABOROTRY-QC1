@@ -311,7 +311,7 @@ export default function App() {
         <Route
           path="/hai-care-bundles"
           element={
-            <ProtectedRoute haiSurveillanceAccess>
+            <ProtectedRoute adminOnly>
               <Layout>
                 <CareBundles />
               </Layout>
