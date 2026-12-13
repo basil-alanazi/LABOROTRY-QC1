@@ -330,13 +330,20 @@ export default function HaiSurveillance() {
   // An account assigned to a single doctor (Settings -> SSI "Assigned
   // Doctor") only ever sees that doctor's own By Doctor tracker — never the
   // unfiltered All Patients list, and never another doctor's queue.
-  const lockedDoctor = !isAdmin ? session?.ssiDoctor || null : null;
+  // One shared OB/GYN account can hold several doctors, comma-separated
+  // ("DR.JAKLIN, DR RASHA, DR.JAMILA"): it picks OBG 1 / OBG 2 / OBG 3 at
+  // the top and still sees only those doctors' trackers.
+  const lockedDoctors = useMemo(
+    () => (!isAdmin && session?.ssiDoctor ? session.ssiDoctor.split(",").map((d) => d.trim()).filter(Boolean) : []),
+    [isAdmin, session?.ssiDoctor]
+  );
+  const lockedDoctor = lockedDoctors.length ? (lockedDoctors.includes(selectedDoctor) ? selectedDoctor : lockedDoctors[0]) : null;
   useEffect(() => {
-    if (lockedDoctor) {
+    if (lockedDoctors.length) {
       setSsiView("doctor");
-      setSelectedDoctor(lockedDoctor);
+      setSelectedDoctor((cur) => (lockedDoctors.includes(cur) ? cur : lockedDoctors[0]));
     }
-  }, [lockedDoctor]);
+  }, [lockedDoctors]);
   const [obCases, setObCases] = useState([]);
   const [icuUnit, setIcuUnit] = useState(() => (icuUnitsAllowed?.length === 1 && icuUnitsAllowed[0] === "pediatric_icu" ? "pediatric" : "adult")); // "adult" | "pediatric" — separate patient lists, not a shared type dropdown
 
@@ -1278,6 +1285,20 @@ export default function HaiSurveillance() {
                   className={`rounded-md px-3 py-1 font-medium ${ssiView === v.key ? "bg-teal-600 text-white" : "text-slate-500"}`}
                 >
                   {t(v.label)}
+                </button>
+              ))}
+            </div>
+          )}
+          {lockedDoctors.length > 1 && (
+            <div className="tab-bar flex rounded-lg border border-slate-200 p-0.5 text-sm w-fit">
+              {lockedDoctors.map((d, i) => (
+                <button
+                  key={d}
+                  type="button"
+                  onClick={() => setSelectedDoctor(d)}
+                  className={`rounded-md px-4 py-1.5 font-semibold ${lockedDoctor === d ? "bg-teal-600 text-white" : "text-slate-600"}`}
+                >
+                  OBG {i + 1}
                 </button>
               ))}
             </div>
