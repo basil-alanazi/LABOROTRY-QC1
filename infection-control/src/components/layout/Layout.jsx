@@ -128,7 +128,7 @@ export default function Layout({ children }) {
         isAdmin && { to: "/monthly-sheets", icon: CalendarDays, label: "Monthly Surveillance Sheets" },
         canViewHaiSurveillance && !(session?.haiScope && !isAdmin) && { to: "/hai-monthly-indicators", icon: Dna, label: "Monthly IPC Indicator" },
         canOpenSsiCharts(session, supabase) && { to: "/ssi-charts", icon: BarChart3, label: "SSI Charts" },
-        canViewHaiSurveillance && { to: "/hai-care-bundles", icon: ClipboardList, label: "IPC Care Bundles" },
+        isAdmin && { to: "/hai-care-bundles", icon: ClipboardList, label: "IPC Care Bundles" },
         (isAdmin || ["MW", "FW"].includes(String(session?.department || "").trim().toUpperCase())) && {
           to: "/ward-devices",
           icon: ClipboardList,
