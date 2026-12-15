@@ -1,17 +1,19 @@
 import { useMemo, useState } from "react";
 import { Printer } from "lucide-react";
 import PrintPortal from "../PrintPortal";
+import DateInput from "../DateInput.jsx";
 import { useLanguage } from "../../lib/i18n.jsx";
 import { fmtDate } from "../../lib/dates";
 import { FOLLOW_UP_LABELS, followUpStatus, todayIso, addDays } from "../../pages/hai/ssiFollowUp";
 
-// Prints the patients who did not come to a follow-up visit (visit overdue,
-// not done), for surgeries in a period the user picks. One line per patient,
-// with the visits they missed — file numbers first so they are easy to pull.
+// Prints the patients who did not come to a follow-up visit: a visit that was
+// due on a day in the period the user picks and is still not done. One line
+// per patient with the visits missed and the case's notes, oldest missed
+// visit first.
 export default function PrintNoShows({ cases, doctor = "", sameDoctor = () => true, showMobile = false }) {
   const { t } = useLanguage();
   const [open, setOpen] = useState(false);
-  const [from, setFrom] = useState(addDays(todayIso(), -60));
+  const [from, setFrom] = useState(addDays(todayIso(), -30));
   const [to, setTo] = useState(todayIso());
   const [printing, setPrinting] = useState(false);
 
@@ -20,12 +22,12 @@ export default function PrintNoShows({ cases, doctor = "", sameDoctor = () => tr
     const today = todayIso();
     const out = [];
     for (const c of cases) {
-      if (c.deleted || !c.date_of_procedure || c.date_of_procedure < from || c.date_of_procedure > to) continue;
-      if (!sameDoctor(c)) continue;
-      const missed = [0, 1, 2].map((i) => ({ i, s: followUpStatus(c, i, today) })).filter((v) => v.s.key === "overdue");
+      if (c.deleted || !c.date_of_procedure || !sameDoctor(c)) continue;
+      const missed = [0, 1, 2].map((i) => ({ i, s: followUpStatus(c, i, today) })).filter((v) => v.s.key === "overdue" && v.s.due >= from && v.s.due <= to);
       if (missed.length) out.push({ c, missed });
     }
-    return out.sort((a, b) => String(a.c.mrn || "").localeCompare(String(b.c.mrn || ""), undefined, { numeric: true }));
+    // Oldest missed visit first, then by file no.
+    return out.sort((a, b) => a.missed[0].s.due.localeCompare(b.missed[0].s.due) || String(a.c.mrn || "").localeCompare(String(b.c.mrn || ""), undefined, { numeric: true }));
   }, [cases, from, to, open, printing, sameDoctor]);
 
   function go() {
@@ -44,7 +46,7 @@ export default function PrintNoShows({ cases, doctor = "", sameDoctor = () => tr
       </button>
       {open && (
         <div className="absolute end-0 z-30 mt-1 w-72 rounded-xl border border-slate-200 bg-white p-3 shadow-lg">
-          <p className="mb-2 text-xs font-semibold text-slate-700">{t("Patients who missed a follow-up — surgery date from / to")}</p>
+          <p className="mb-2 text-xs font-semibold text-slate-700">{t("Patients who did not come — visit due date from / to")}</p>
           <div className="flex gap-2">
             <DateBox value={from} onChange={setFrom} />
             <DateBox value={to} onChange={setTo} />
@@ -67,13 +69,13 @@ export default function PrintNoShows({ cases, doctor = "", sameDoctor = () => tr
           <div className="p-6 text-black" dir="ltr">
             <h1 className="text-lg font-bold">OB/GYN follow-up — patients who did not come</h1>
             <p className="text-xs">
-              Surgery date {fmtDate(from)} – {fmtDate(to)}
+              Visit due {fmtDate(from)} – {fmtDate(to)}
               {doctor ? ` · ${doctor}` : ""} · {rows.length} patients · printed {fmtDate(todayIso())}
             </p>
             <table className="mt-3 w-full border-collapse text-[12px]">
               <thead>
                 <tr>
-                  {["#", "File No", "Name", ...(showMobile ? ["Mobile"] : []), "Doctor", "Date of surgery", "Missed visit (due date)"].map((h) => (
+                  {["#", "File No", "Name", ...(showMobile ? ["Mobile"] : []), "Doctor", "Date of surgery", "Missed visit (due date)", "Notes"].map((h) => (
                     <th key={h} className="border border-black px-1.5 py-1 text-start">{h}</th>
                   ))}
                 </tr>
@@ -88,6 +90,7 @@ export default function PrintNoShows({ cases, doctor = "", sameDoctor = () => tr
                     <td className="border border-black px-1.5 py-1">{c.treating_doctor || ""}</td>
                     <td className="border border-black px-1.5 py-1">{fmtDate(c.date_of_procedure)}</td>
                     <td className="border border-black px-1.5 py-1">{missed.map((m) => `${FOLLOW_UP_LABELS[m.i]} (${fmtDate(m.s.due)})`).join(", ")}</td>
+                    <td className="border border-black px-1.5 py-1">{c.comments || ""}</td>
                   </tr>
                 ))}
               </tbody>
@@ -100,5 +103,5 @@ export default function PrintNoShows({ cases, doctor = "", sameDoctor = () => tr
 }
 
 function DateBox({ value, onChange }) {
-  return <input type="date" className="input w-full text-xs" value={value} max={todayIso()} onChange={(e) => onChange(e.target.value)} />;
+  return <DateInput className="input w-full text-xs" value={value} max={todayIso()} onChange={(e) => onChange(e.target.value)} />;
 }
