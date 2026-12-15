@@ -16,6 +16,8 @@ export default function PrintNoShows({ cases, doctor = "", sameDoctor = () => tr
   const [from, setFrom] = useState(addDays(todayIso(), -30));
   const [to, setTo] = useState(todayIso());
   const [printing, setPrinting] = useState(false);
+  // Which visit to list: 0 = 1st (default), 1 = 2nd, 2 = 3rd, "all".
+  const [visit, setVisit] = useState("0");
 
   const rows = useMemo(() => {
     if (!open && !printing) return [];
@@ -23,12 +25,12 @@ export default function PrintNoShows({ cases, doctor = "", sameDoctor = () => tr
     const out = [];
     for (const c of cases) {
       if (c.deleted || !c.date_of_procedure || !sameDoctor(c)) continue;
-      const missed = [0, 1, 2].map((i) => ({ i, s: followUpStatus(c, i, today) })).filter((v) => v.s.key === "overdue" && v.s.due >= from && v.s.due <= to);
+      const missed = (visit === "all" ? [0, 1, 2] : [Number(visit)]).map((i) => ({ i, s: followUpStatus(c, i, today) })).filter((v) => v.s.key === "overdue" && v.s.due >= from && v.s.due <= to);
       if (missed.length) out.push({ c, missed });
     }
     // Oldest missed visit first, then by file no.
     return out.sort((a, b) => a.missed[0].s.due.localeCompare(b.missed[0].s.due) || String(a.c.mrn || "").localeCompare(String(b.c.mrn || ""), undefined, { numeric: true }));
-  }, [cases, from, to, open, printing, sameDoctor]);
+  }, [cases, from, to, visit, open, printing, sameDoctor]);
 
   function go() {
     setPrinting(true);
@@ -47,6 +49,12 @@ export default function PrintNoShows({ cases, doctor = "", sameDoctor = () => tr
       {open && (
         <div className="absolute end-0 z-30 mt-1 w-72 rounded-xl border border-slate-200 bg-white p-3 shadow-lg">
           <p className="mb-2 text-xs font-semibold text-slate-700">{t("Patients who did not come — visit due date from / to")}</p>
+          <select className="input mb-2 w-full text-xs" value={visit} onChange={(e) => setVisit(e.target.value)}>
+            <option value="0">{t("1st Follow Up")}</option>
+            <option value="1">{t("2nd Follow Up")}</option>
+            <option value="2">{t("3rd Follow Up")}</option>
+            <option value="all">{t("All visits")}</option>
+          </select>
           <div className="flex gap-2">
             <DateBox value={from} onChange={setFrom} />
             <DateBox value={to} onChange={setTo} />
@@ -67,7 +75,7 @@ export default function PrintNoShows({ cases, doctor = "", sameDoctor = () => tr
       {printing && (
         <PrintPortal>
           <div className="p-6 text-black" dir="ltr">
-            <h1 className="text-lg font-bold">OB/GYN follow-up — patients who did not come</h1>
+            <h1 className="text-lg font-bold">OB/GYN follow-up — patients who did not come ({visit === "all" ? "all visits" : FOLLOW_UP_LABELS[Number(visit)]})</h1>
             <p className="text-xs">
               Visit due {fmtDate(from)} – {fmtDate(to)}
               {doctor ? ` · ${doctor}` : ""} · {rows.length} patients · printed {fmtDate(todayIso())}
