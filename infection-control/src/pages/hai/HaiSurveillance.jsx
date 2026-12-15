@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import PrintRecordButton from "../../components/PrintRecord.jsx";
+import PrintNoShows from "../../components/hai/PrintNoShows.jsx";
 import { useSeen } from "../../lib/seen.js";
 import { AlertTriangle, Check, FileSpreadsheet, MessageCircle, FileText, Pencil, Plus, Trash2, UserPlus } from "lucide-react";
 import { supabase } from "../../lib/supabaseClient";
@@ -1358,6 +1359,12 @@ export default function HaiSurveillance() {
                 <FileText className="h-3.5 w-3.5" />
                 {t("Export PDF")}
               </button>
+              <PrintNoShows
+                cases={ssiCases}
+                doctor={selectedDoctor}
+                showMobile={isAdmin}
+                sameDoctor={(c) => !selectedDoctor || String(c.treating_doctor || "").trim().toUpperCase().replace(/[.\s]+/g, "") === selectedDoctor.trim().toUpperCase().replace(/[.\s]+/g, "")}
+              />
             </div>
           )}
         </div>

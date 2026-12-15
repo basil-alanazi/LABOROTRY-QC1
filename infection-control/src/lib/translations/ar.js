@@ -1802,4 +1802,6 @@ export const ar = {
   "What was missing (optional)": "وش كان ناقص (اختياري)",
   "marked": "مقيّم",
   "question(s) not marked. Save anyway?": "سؤال ما تقيّم. تحفظ؟",
+  "Print no-shows": "طباعة اللي ما جو",
+  "Patients who missed a follow-up — surgery date from / to": "المرضى اللي ما جو للمتابعة — تاريخ العملية من / إلى",
 };
