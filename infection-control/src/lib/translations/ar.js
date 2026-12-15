@@ -1803,5 +1803,5 @@ export const ar = {
   "marked": "مقيّم",
   "question(s) not marked. Save anyway?": "سؤال ما تقيّم. تحفظ؟",
   "Print no-shows": "طباعة اللي ما جو",
-  "Patients who missed a follow-up — surgery date from / to": "المرضى اللي ما جو للمتابعة — تاريخ العملية من / إلى",
+  "Patients who did not come — visit due date from / to": "المرضى اللي ما جو — موعد الزيارة من / إلى",
 };
