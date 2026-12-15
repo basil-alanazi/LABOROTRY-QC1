@@ -1122,3 +1122,20 @@ CREATE TABLE IF NOT EXISTS "user_seen" (
   "seen_at" TEXT
 );
 
+CREATE TABLE IF NOT EXISTS "staff_assessments" (
+  "id" TEXT PRIMARY KEY,
+  "date" TEXT,
+  "area" TEXT,
+  "employee_id" TEXT,
+  "employee_no" TEXT DEFAULT '',
+  "employee_name" TEXT,
+  "department" TEXT DEFAULT '',
+  "job_title" TEXT DEFAULT '',
+  "items" TEXT DEFAULT '[]',
+  "score" REAL,
+  "max_score" INTEGER,
+  "notes" TEXT DEFAULT '',
+  "assessor" TEXT DEFAULT '',
+  "created_at" TEXT
+);
+

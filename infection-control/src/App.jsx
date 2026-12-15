@@ -31,6 +31,7 @@ const MaterialRequests = lazy(() => import("./pages/ic-team/MaterialRequests.jsx
 const CommunicableCases = lazy(() => import("./pages/cases/CommunicableCases.jsx"));
 const ICRounds = lazy(() => import("./pages/ic-rounds/ICRounds.jsx"));
 const HandHygiene = lazy(() => import("./pages/hand-hygiene/HandHygiene.jsx"));
+const StaffAssessment = lazy(() => import("./pages/staff-assessment/StaffAssessment.jsx"));
 const NursingRounds = lazy(() => import("./pages/nursing-rounds/NursingRounds.jsx"));
 const QualityRounds = lazy(() => import("./pages/quality-rounds/QualityRounds.jsx"));
 const Trackers = lazy(() => import("./pages/trackers/Trackers.jsx"));
@@ -206,6 +207,16 @@ export default function App() {
             <ProtectedRoute icRoundsAccess>
               <Layout>
                 <ICRounds />
+              </Layout>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/staff-assessment"
+          element={
+            <ProtectedRoute adminOnly>
+              <Layout>
+                <StaffAssessment />
               </Layout>
             </ProtectedRoute>
           }
