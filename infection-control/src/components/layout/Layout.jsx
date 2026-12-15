@@ -143,6 +143,7 @@ export default function Layout({ children }) {
       items: [
         canEnterIcRounds && { to: "/ic-rounds", icon: ClipboardCheck, label: "Daily IC Rounds" },
         isAdmin && { to: "/hand-hygiene", icon: Droplets, label: "Hand Hygiene" },
+        isAdmin && { to: "/staff-assessment", icon: GraduationCap, label: "Staff Knowledge Assessment" },
         canEnterNursingRounds && { to: "/nursing-rounds", icon: ShieldCheck, label: "Nursing Daily Rounds" },
         canEnterQualityRounds && { to: "/quality-rounds", icon: Sparkles, label: "Quality Daily Rounds" },
       ],
