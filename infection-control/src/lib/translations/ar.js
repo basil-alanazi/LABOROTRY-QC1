@@ -1804,4 +1804,6 @@ export const ar = {
   "question(s) not marked. Save anyway?": "سؤال ما تقيّم. تحفظ؟",
   "Print no-shows": "طباعة اللي ما جو",
   "Patients who did not come — visit due date from / to": "المرضى اللي ما جو — موعد الزيارة من / إلى",
+  "Print PPD done": "طباعة اللي سوّوا PPD",
+  "Employees who had a PPD test — date from / to": "الموظفين اللي سوّوا PPD — التاريخ من / إلى",
 };

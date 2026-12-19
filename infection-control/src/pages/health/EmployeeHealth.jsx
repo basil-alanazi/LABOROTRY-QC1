@@ -15,6 +15,7 @@ import AcceptanceFormModal from "../../components/AcceptanceFormModal";
 import PreEmploymentModal from "../../components/PreEmploymentModal";
 import NsiFormModal from "../../components/NsiFormModal";
 import PrintPortal from "../../components/PrintPortal";
+import PrintPpdPeriod from "../../components/health/PrintPpdPeriod.jsx";
 import CellDropdown from "../../components/CellDropdown";
 import rabiaLogo from "../../assets/rabia-logo.jpg";
 import { fmtDate } from "../../lib/dates";
@@ -1727,6 +1728,7 @@ export default function EmployeeHealth() {
                 <FileText className="h-3.5 w-3.5" />
                 {t("Export PDF")}
               </button>
+              <PrintPpdPeriod employees={activeEmployees} statuses={statuses} />
             </div>
           </div>
           {showQuickAdd && canEdit && (
