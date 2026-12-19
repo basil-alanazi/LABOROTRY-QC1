@@ -133,7 +133,7 @@ export default function AcceptanceFormModal({ emp, item, batchNo: initialBatchNo
   const isPpd = item.startsWith("PPD Test");
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-4 print:hidden" onClick={onClose}>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-4 print:hidden">
       <div className="flex max-h-[92vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl bg-white shadow-xl" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3">
           <div>
@@ -142,7 +142,7 @@ export default function AcceptanceFormModal({ emp, item, batchNo: initialBatchNo
               {emp.name} · {emp.employee_no} · {t(item)}
             </p>
           </div>
-          <button onClick={onClose} className="rounded-lg px-2 py-1 text-sm text-slate-400 hover:bg-slate-50">
+          <button onClick={onClose} title="Close" className="flex h-9 w-9 items-center justify-center rounded-full bg-slate-100 text-lg font-bold text-slate-600 hover:bg-red-50 hover:text-red-600">
             ✕
           </button>
         </div>
