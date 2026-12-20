@@ -203,11 +203,23 @@ export default function EmployeeHealth() {
     () => Array.from(new Set((clinicGroup === "kitchen" ? kitchenEmployees : regularEmployees).map((e) => e.department))).sort(),
     [clinicGroup, regularEmployees, kitchenEmployees]
   );
-  function ppdStateFor(emp) {
-    const st = statuses.find((x) => x.employee_id === emp.id);
-    if (!st?.ppd_status) return "pending";
-    if (st.ppd_status === "done" && st.ppd_next_due_date && st.ppd_next_due_date < todayStr()) return "overdue";
-    return "done";
+  // PPD filter: taken (any / 1st / 2nd), not taken (at all / 2nd still
+  // missing), refused (any / 1st / 2nd).
+  function ppdFilterMatch(emp, f) {
+    const st = statuses.find((x) => x.employee_id === emp.id) || {};
+    const status = st.ppd_status || "";
+    const refused = status.startsWith("refused");
+    switch (f) {
+      case "done": return status === "done";
+      case "done_1st": return status === "done" && !!st.ppd_test_date;
+      case "done_2nd": return status === "done" && !!st.ppd_2nd_test_date;
+      case "not_done": return !status;
+      case "not_2nd": return status === "done" && !!st.ppd_test_date && !st.ppd_2nd_test_date;
+      case "refused": return refused;
+      case "refused_1st": return status === "refused_1st";
+      case "refused_2nd": return status === "refused_2nd";
+      default: return true;
+    }
   }
   function applyClinicFilters(list) {
     const q = clinicSearch.trim().toLowerCase();
@@ -215,8 +227,7 @@ export default function EmployeeHealth() {
     const doseNum = clinicVaccineDoseFilter ? Number(clinicVaccineDoseFilter) : null;
     return list.filter((e) => {
       if (clinicDeptFilter && e.department !== clinicDeptFilter) return false;
-      if (clinicPpdFilter === "done" && ppdStateFor(e) !== "done") return false;
-      if (clinicPpdFilter === "not_done" && ppdStateFor(e) === "done") return false;
+      if (clinicPpdFilter && !ppdFilterMatch(e, clinicPpdFilter)) return false;
       if (vaccineItem) {
         // Only employees actually required for this vaccine count — someone
         // who was never requested for it is "Not Required", not "Missing".
@@ -1668,10 +1679,22 @@ export default function EmployeeHealth() {
                 onChange={(e) => setClinicSearch(e.target.value)}
                 placeholder={t("Search name / file no / emp # / department")}
               />
-              <select className="input w-36" value={clinicPpdFilter} onChange={(e) => setClinicPpdFilter(e.target.value)}>
+              <select className="input w-48" value={clinicPpdFilter} onChange={(e) => setClinicPpdFilter(e.target.value)}>
                 <option value="">{t("All PPD")}</option>
-                <option value="done">{t("PPD Taken")}</option>
-                <option value="not_done">{t("PPD Not Taken")}</option>
+                <optgroup label={t("PPD Taken")}>
+                  <option value="done">{t("PPD Taken")}</option>
+                  <option value="done_1st">{t("PPD Taken — 1st")}</option>
+                  <option value="done_2nd">{t("PPD Taken — 2nd")}</option>
+                </optgroup>
+                <optgroup label={t("PPD Not Taken")}>
+                  <option value="not_done">{t("PPD Not Taken")}</option>
+                  <option value="not_2nd">{t("1st done, 2nd not taken")}</option>
+                </optgroup>
+                <optgroup label={t("PPD Refused")}>
+                  <option value="refused">{t("PPD Refused")}</option>
+                  <option value="refused_1st">{t("Refused (1st)")}</option>
+                  <option value="refused_2nd">{t("Refused (2nd)")}</option>
+                </optgroup>
               </select>
               <select
                 className="input w-44"
