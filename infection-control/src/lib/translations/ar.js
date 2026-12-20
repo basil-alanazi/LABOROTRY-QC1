@@ -1810,4 +1810,8 @@ export const ar = {
   "report attached to the SSI case": "انرفق التقرير مع حالة الـ SSI",
   "could not attach the report": "ما قدرت أرفق التقرير",
   "no growth": "لا يوجد نمو",
+  "PPD Taken — 1st": "سوّى PPD — الأولى",
+  "PPD Taken — 2nd": "سوّى PPD — الثانية",
+  "1st done, 2nd not taken": "سوّى الأولى وما سوّى الثانية",
+  "PPD Refused": "رفض PPD",
 };
