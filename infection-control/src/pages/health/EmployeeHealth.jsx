@@ -113,6 +113,8 @@ export default function EmployeeHealth() {
   const [clinicDeptFilter, setClinicDeptFilter] = useState("");
   const [clinicSearch, setClinicSearch] = useState("");
   const [clinicPpdFilter, setClinicPpdFilter] = useState("");
+  // Vaccination file uploaded to the employee's file on this site (doc_type "vaccination").
+  const [clinicVaccineFileFilter, setClinicVaccineFileFilter] = useState("");
   const [doctorReviewSearch, setDoctorReviewSearch] = useState("");
   const [onlyMissingAttachments, setOnlyMissingAttachments] = useState(false);
   const [clinicVaccineFilter, setClinicVaccineFilter] = useState("");
@@ -228,6 +230,10 @@ export default function EmployeeHealth() {
     return list.filter((e) => {
       if (clinicDeptFilter && e.department !== clinicDeptFilter) return false;
       if (clinicPpdFilter && !ppdFilterMatch(e, clinicPpdFilter)) return false;
+      if (clinicVaccineFileFilter) {
+        const hasFile = (e.employee_documents ?? []).some((d) => d.doc_type === "vaccination");
+        if (clinicVaccineFileFilter === "uploaded" ? !hasFile : hasFile) return false;
+      }
       if (vaccineItem) {
         // Only employees actually required for this vaccine count — someone
         // who was never requested for it is "Not Required", not "Missing".
@@ -253,11 +259,11 @@ export default function EmployeeHealth() {
   }
   const visibleRegularEmployees = useMemo(
     () => applyClinicFilters(regularEmployees),
-    [regularEmployees, clinicDeptFilter, clinicSearch, clinicPpdFilter, clinicVaccineFilter, clinicVaccineDoseFilter, statuses, records, requests, activeItemTypes]
+    [regularEmployees, clinicDeptFilter, clinicSearch, clinicPpdFilter, clinicVaccineFileFilter, clinicVaccineFilter, clinicVaccineDoseFilter, statuses, records, requests, activeItemTypes]
   );
   const visibleKitchenEmployees = useMemo(
     () => applyClinicFilters(kitchenEmployees),
-    [kitchenEmployees, clinicDeptFilter, clinicSearch, clinicPpdFilter, clinicVaccineFilter, clinicVaccineDoseFilter, statuses, records, requests, activeItemTypes]
+    [kitchenEmployees, clinicDeptFilter, clinicSearch, clinicPpdFilter, clinicVaccineFileFilter, clinicVaccineFilter, clinicVaccineDoseFilter, statuses, records, requests, activeItemTypes]
   );
   const regularVaccines = useMemo(() => activeItemTypes.filter((t) => !t.kitchen_only), [activeItemTypes]);
   const kitchenVaccines = activeItemTypes; // kitchen staff get every normal vaccine plus the kitchen-only ones
@@ -1695,6 +1701,11 @@ export default function EmployeeHealth() {
                   <option value="refused_1st">{t("Refused (1st)")}</option>
                   <option value="refused_2nd">{t("Refused (2nd)")}</option>
                 </optgroup>
+              </select>
+              <select className="input w-44" value={clinicVaccineFileFilter} onChange={(e) => setClinicVaccineFileFilter(e.target.value)}>
+                <option value="">{t("Vaccination file: all")}</option>
+                <option value="uploaded">{t("Vaccination file uploaded")}</option>
+                <option value="missing">{t("No vaccination file")}</option>
               </select>
               <select
                 className="input w-44"
