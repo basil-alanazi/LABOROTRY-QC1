@@ -441,7 +441,8 @@ CREATE TABLE IF NOT EXISTS "hai_ssi_surveillance" (
   "national_id" TEXT DEFAULT '',
   "mobile" TEXT DEFAULT '',
   "nationality" TEXT DEFAULT '',
-  "updated_in_seha_status" TEXT
+  "updated_in_seha_status" TEXT,
+  "lab_reports" TEXT DEFAULT '[]'
 );
 CREATE INDEX IF NOT EXISTS "hai_ssi_surveillance_date_of_procedure_idx" ON "hai_ssi_surveillance" ("date_of_procedure");
 

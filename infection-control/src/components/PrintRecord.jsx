@@ -8,7 +8,7 @@ import PrintPortal from "./PrintPortal";
 // One record printed on its own page: everything that was written for the
 // patient, when it was entered and by whom, and when it was last changed.
 
-const HIDDEN = new Set(["attachments", "id", "deleted", "deleted_by", "deleted_at", "scan_path", "surv_id", "employee_id", "disease_type_id", "icu_surveillance_id", "visit_id"]);
+const HIDDEN = new Set(["lab_reports", "attachments", "id", "deleted", "deleted_by", "deleted_at", "scan_path", "surv_id", "employee_id", "disease_type_id", "icu_surveillance_id", "visit_id"]);
 // stored file locations, not something to read on paper
 const FILE_KEY = /_path$|^attachment\d*_name$|^attachment\d*_not_required$/;
 const META = ["created_at", "created_by", "done_by", "updated_at", "updated_by", "edited_at", "edited_by"];

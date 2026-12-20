@@ -194,5 +194,5 @@ export async function parseLabReport(file, engine) {
   }
   if (!mrn) notes.push("MRN not found");
   if (!collected) notes.push("Collection date not found");
-  return { file: file.name, isolates, notes };
+  return { file: file.name, mrn, collected, isolates, notes };
 }

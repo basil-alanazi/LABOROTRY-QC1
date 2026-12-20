@@ -1,6 +1,9 @@
 import { useRef, useState } from "react";
+import { supabase } from "../../lib/supabaseClient";
+import { useAuth } from "../../lib/auth.jsx";
 import { useLanguage } from "../../lib/i18n.jsx";
 import DateInput from "../../components/DateInput.jsx";
+import { fmtDate } from "../../lib/dates";
 
 const SPECIMENS = ["urine", "blood", "pus", "urethral", "sputum", "csf", "stool", "other"];
 const LOCATIONS = ["unknown", "inpatient", "icu", "outpatient", "er"];
@@ -17,6 +20,8 @@ export default function LabReportImport({ frameRef }) {
   const [busy, setBusy] = useState(false);
   const [rows, setRows] = useState(null); // [{key, file, isolate, notes, include, duplicate}]
   const [fileNotes, setFileNotes] = useState([]);
+  const [ssiMatches, setSsiMatches] = useState([]); // reports whose MRN is an SSI patient
+  const { session } = useAuth();
 
   function app() {
     return frameRef.current?.contentWindow;
@@ -35,9 +40,12 @@ export default function LabReportImport({ frameRef }) {
     const known = win.AntibiogramApp.getIsolates();
     const out = [];
     const notes = [];
+    const byMrn = []; // [{file, mrn, organisms, collected}]
     for (const f of files) {
       try {
         const res = await parseLabReport(f, win.AntibiogramEngine);
+        const mrn = res.isolates[0]?.isolate.mrn || res.mrn || "";
+        if (mrn) byMrn.push({ file: f, mrn, organisms: res.isolates.map((r) => r.isolate.organism + (r.isolate.mdro ? ` (${r.isolate.mdro})` : "")), collected: res.isolates[0]?.isolate.collectedAt || res.collected || "" });
         res.notes.forEach((n) => notes.push(`${f.name}: ${n}`));
         res.isolates.forEach((r, i) => {
           const dup = engine.findDuplicate ? engine.findDuplicate(known, r.isolate) : null;
@@ -58,7 +66,39 @@ export default function LabReportImport({ frameRef }) {
     }
     setRows(out);
     setFileNotes(notes);
+    setSsiMatches(await linkToSsi(byMrn));
     setBusy(false);
+  }
+
+  // A report whose MRN belongs to an SSI patient: warn at once and keep the
+  // PDF with that patient's SSI case (hai_ssi_surveillance.lab_reports).
+  async function linkToSsi(byMrn) {
+    if (!byMrn.length) return [];
+    const key = (v) => String(v || "").trim().replace(/^0+/, "").toUpperCase();
+    const { data: cases } = await supabase.from("hai_ssi_surveillance").select("id, mrn, patient_name, date_of_procedure, treating_doctor, lab_reports");
+    const byKey = new Map();
+    for (const c of cases ?? []) if (c.mrn && !c.deleted) byKey.set(key(c.mrn), [...(byKey.get(key(c.mrn)) || []), c]);
+    const found = [];
+    for (const r of byMrn) {
+      for (const c of byKey.get(key(r.mrn)) || []) {
+        const list = Array.isArray(c.lab_reports) ? c.lab_reports : [];
+        let attached = list.some((x) => x.name === r.file.name);
+        if (!attached) {
+          const path = `ssi-lab-reports/${c.id}/${Date.now()}-${r.file.name.replace(/[^\w.\-]+/g, "_")}`;
+          const { error: upErr } = await supabase.storage.from("case-attachments").upload(path, r.file, { contentType: "application/pdf" });
+          if (!upErr) {
+            const next = [...list, { path, name: r.file.name, organisms: r.organisms, collected: r.collected, added_at: new Date().toISOString(), added_by: session?.username || "" }];
+            const { error } = await supabase.from("hai_ssi_surveillance").update({ lab_reports: next }).eq("id", c.id);
+            if (!error) {
+              c.lab_reports = next;
+              attached = true;
+            }
+          }
+        }
+        found.push({ key: `${c.id}-${r.file.name}`, mrn: c.mrn, name: c.patient_name, surgery: c.date_of_procedure, doctor: c.treating_doctor, file: r.file.name, organisms: r.organisms, attached });
+      }
+    }
+    return found;
   }
 
   function update(key, patch) {
@@ -100,6 +140,23 @@ export default function LabReportImport({ frameRef }) {
               <button type="button" aria-label="Close" onClick={() => setRows(null)} className="rounded px-2 text-slate-500 hover:bg-slate-100">✕</button>
             </div>
             <div className="overflow-auto px-4 py-3">
+              {ssiMatches.length > 0 && (
+                <div className="mb-3 rounded-xl border-2 border-red-400 bg-red-50 p-3">
+                  <p className="text-sm font-bold text-red-700">⚠ {t("This lab report matches an SSI patient")}</p>
+                  <ul className="mt-1 flex flex-col gap-1 text-xs text-red-800">
+                    {ssiMatches.map((m) => (
+                      <li key={m.key}>
+                        <span className="font-semibold">{m.name}</span> — MRN {m.mrn}
+                        {m.surgery ? ` · ${t("Date of surgery")} ${fmtDate(m.surgery)}` : ""}
+                        {m.doctor ? ` · ${m.doctor}` : ""}
+                        {m.organisms.length ? ` · ${m.organisms.join(", ")}` : ` · ${t("no growth")}`}
+                        {" · "}
+                        {m.attached ? <span className="font-semibold text-emerald-700">✓ {t("report attached to the SSI case")}</span> : <span className="font-semibold">{t("could not attach the report")}</span>}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
               {fileNotes.length > 0 && (
                 <ul className="mb-3 list-disc rounded-lg bg-amber-50 px-6 py-2 text-xs text-amber-800">
                   {fileNotes.map((n) => <li key={n}>{n}</li>)}
