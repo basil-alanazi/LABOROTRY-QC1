@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import PrintRecordButton from "../../components/PrintRecord.jsx";
+import LabReportsChip from "../../components/hai/LabReportsChip.jsx";
 import PrintNoShows from "../../components/hai/PrintNoShows.jsx";
 import { useSeen } from "../../lib/seen.js";
 import { AlertTriangle, Check, FileSpreadsheet, MessageCircle, FileText, Pencil, Plus, Trash2, UserPlus } from "lucide-react";
@@ -2465,6 +2466,7 @@ function SsiRow({
       <td className="px-1.5 py-0.5"><GridText value={c.comments} onChange={(e) => onFieldChange({ comments: e.target.value })} onBlur={onFieldBlurSave} disabled={!editing} className="min-w-[7rem]" /></td>
       <td className="px-1.5 py-0.5">
         <div className="flex items-center">
+          <LabReportsChip reports={c.lab_reports} />
           <PrintRecordButton title="SSI Surveillance — patient record" record={c} />
           <button onClick={onRemove} className="rounded-lg p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-600">
             <Trash2 className="h-4 w-4" />

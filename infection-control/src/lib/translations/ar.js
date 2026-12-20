@@ -1806,4 +1806,8 @@ export const ar = {
   "Patients who did not come — visit due date from / to": "المرضى اللي ما جو — موعد الزيارة من / إلى",
   "Print PPD done": "طباعة اللي سوّوا PPD",
   "Employees who had a PPD test — date from / to": "الموظفين اللي سوّوا PPD — التاريخ من / إلى",
+  "This lab report matches an SSI patient": "تقرير المختبر هذا لمريض عنده SSI",
+  "report attached to the SSI case": "انرفق التقرير مع حالة الـ SSI",
+  "could not attach the report": "ما قدرت أرفق التقرير",
+  "no growth": "لا يوجد نمو",
 };
