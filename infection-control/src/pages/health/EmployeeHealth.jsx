@@ -231,7 +231,11 @@ export default function EmployeeHealth() {
       if (clinicDeptFilter && e.department !== clinicDeptFilter) return false;
       if (clinicPpdFilter && !ppdFilterMatch(e, clinicPpdFilter)) return false;
       if (clinicVaccineFileFilter) {
-        const hasFile = (e.employee_documents ?? []).some((d) => d.doc_type === "vaccination");
+        // Most vaccination files were uploaded as "Other" with a label like
+        // "All Vaccination", so the label / file name counts too.
+        const hasFile = (e.employee_documents ?? []).some(
+          (d) => d.doc_type === "vaccination" || (d.doc_type !== "blood_test" && /vaccin|لقاح|تطعيم/i.test(`${d.label || ""} ${d.name || ""}`))
+        );
         if (clinicVaccineFileFilter === "uploaded" ? !hasFile : hasFile) return false;
       }
       if (vaccineItem) {
