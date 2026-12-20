@@ -1814,4 +1814,7 @@ export const ar = {
   "PPD Taken — 2nd": "سوّى PPD — الثانية",
   "1st done, 2nd not taken": "سوّى الأولى وما سوّى الثانية",
   "PPD Refused": "رفض PPD",
+  "Vaccination file: all": "ملف اللقاح: الكل",
+  "Vaccination file uploaded": "مرفوع له ملف لقاح",
+  "No vaccination file": "ما له ملف لقاح",
 };
