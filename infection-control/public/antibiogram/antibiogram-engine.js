@@ -33,7 +33,7 @@
     ["Gentamicin", "GEN", "أمينوغليكوزيد"], ["Amikacin", "AMK", "أمينوغليكوزيد"], ["Tobramycin", "TOB", "أمينوغليكوزيد"],
     ["Ciprofloxacin", "CIP", "فلوروكينولون"], ["Levofloxacin", "LVX", "فلوروكينولون"], ["Moxifloxacin", "MXF", "فلوروكينولون"],
     ["Trimethoprim/Sulfamethoxazole", "SXT", "سلفوناميد"], ["Nitrofurantoin", "NIT", "نيتروفوران (بول فقط)"],
-    ["Erythromycin", "ERY", "ماكروليد"], ["Azithromycin", "AZM", "ماكروليد"], ["Clindamycin", "CLI", "لينكوزاميد"],
+    ["Erythromycin", "ERY", "ماكروليد"], ["Azithromycin", "AZM", "ماكروليد"], ["Clarithromycin", "CLR", "ماكروليد"], ["Clindamycin", "CLI", "لينكوزاميد"],
     ["Tetracycline", "TCY", "تتراسيكلين"], ["Doxycycline", "DOX", "تتراسيكلين"],
     ["Vancomycin", "VAN", "غليكوببتيد"], ["Teicoplanin", "TEC", "غليكوببتيد"], ["Linezolid", "LZD", "أوكسازوليدينون"],
     ["Daptomycin", "DAP", "ليبوببتيد"], ["Rifampicin", "RIF", "ريفاميسين"],

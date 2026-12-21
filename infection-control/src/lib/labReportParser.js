@@ -120,7 +120,12 @@ function matchOrganism(raw, organisms) {
  * @returns {Promise<{file:string, isolates:Array, notes:string[]}>}
  */
 export async function parseLabReport(file, engine) {
-  const lines = await pdfLines(file);
+  return parseLabReportLines(await pdfLines(file), file.name, engine);
+}
+
+// The reading itself, from text lines (kept apart so it can be checked
+// against sample reports without a browser).
+export function parseLabReportLines(lines, fileName, engine) {
   const text = lines.join("\n");
   const notes = [];
   const mrn = (/MRN:\s*([A-Za-z0-9-]+)/.exec(text) || [])[1] || "";
@@ -144,20 +149,41 @@ export async function parseLabReport(file, engine) {
     const results = {};
     const unknown = [];
     let comment = "";
+    let cellsSeen = 0;
     for (let j = i + 1; j < lines.length; j++) {
       const l = lines[j];
       if (l === "<<PAGE>>" || /Isolated Organism/i.test(l)) break;
       if (/Resistant|Intermediate|Sensitive/i.test(l)) continue;
       if (/contamina/i.test(l)) comment += " contamination";
       if (/\bMRSA\b|\bESBL\b|\bCRE\b|carbapenem.?resistant|\bVRE\b/i.test(l)) comment += " " + l;
-      const re = /([A-Za-z][A-Za-z/\- ]*?)\s+(S|I|R)(?=\s|$)/g;
-      let r;
-      while ((r = re.exec(l))) {
-        const label = r[1].trim();
-        if (/^(result|antibiotics?)$/i.test(label)) continue;
-        const name = abxName(label);
-        if (name) results[name] = r[2];
-        else if (label.length > 3) unknown.push(label);
+      // pdfLines() joins the PDF's text pieces with two spaces, so the table
+      // row comes back as cells: "Linezolid | S | Levofloxacin + | S | Oxacillin | R".
+      // A cell that is only S, I or R is the result of the cells before it.
+      // Reading cell by cell means a name with a mark the report adds
+      // ("Levofloxacin +") can't knock out the drug after it.
+      let label = [];
+      const cells = [];
+      for (const c of l.split(/\s{2,}/)) {
+        const both = /^(.*[A-Za-z+*)])\s+([SIR])$/.exec(c); // name and result in one piece
+        if (both) cells.push(both[1], both[2]);
+        else cells.push(c);
+      }
+      for (const cell of cells) {
+        if (/^[SIR]$/.test(cell)) {
+          const printed = label.join(" ").trim();
+          label = [];
+          if (!printed || /^(result|antibiotics?)$/i.test(printed)) continue;
+          cellsSeen++;
+          const clean = printed.replace(/[^A-Za-z/)]+$/, "").trim(); // drop a trailing "+", "*" etc.
+          const name = abxName(clean) || abxName(printed);
+          if (name) results[name] = cell;
+          else {
+            // Not in the site's antibiotic list: keep it exactly as printed
+            // so nothing in the report is lost, and say so on the review screen.
+            results[clean || printed] = cell;
+            unknown.push(clean || printed);
+          }
+        } else label.push(cell);
       }
     }
     const org = matchOrganism(m[1].trim(), engine.ORGANISMS);
@@ -176,7 +202,9 @@ export async function parseLabReport(file, engine) {
     const cons = /^Staphylococcus (epidermidis|hominis|haemolyticus)/.test(organism);
     const isolateNotes = [];
     if (!org.known) isolateNotes.push(`"${organism}" is not in the antibiogram organism list`);
-    if (unknown.length) isolateNotes.push("Not recognised: " + [...new Set(unknown)].join(", "));
+    if (unknown.length) isolateNotes.push("Saved as printed, not in the antibiotic list: " + [...new Set(unknown)].join(", "));
+    const saved = Object.keys(results).length;
+    if (saved !== cellsSeen) isolateNotes.push(`The report has ${cellsSeen} antibiotic results but ${saved} were read — check before adding`);
     if (!Object.keys(results).length) isolateNotes.push("No sensitivity results found");
     isolates.push({
       isolate: {
@@ -186,6 +214,7 @@ export async function parseLabReport(file, engine) {
         results,
       },
       notes: isolateNotes,
+      incomplete: saved !== cellsSeen,
     });
   });
   if (!isolates.length) {
@@ -194,5 +223,5 @@ export async function parseLabReport(file, engine) {
   }
   if (!mrn) notes.push("MRN not found");
   if (!collected) notes.push("Collection date not found");
-  return { file: file.name, mrn, collected, isolates, notes };
+  return { file: fileName, mrn, collected, isolates, notes };
 }
