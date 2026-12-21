@@ -57,7 +57,7 @@ export default function LabReportImport({ frameRef }) {
             isolate: r.isolate,
             notes: r.notes,
             duplicate,
-            include: !duplicate && !!r.isolate.mrn && !!r.isolate.collectedAt && Object.keys(r.isolate.results).length > 0,
+            include: !duplicate && !r.incomplete && !!r.isolate.mrn && !!r.isolate.collectedAt && Object.keys(r.isolate.results).length > 0,
           });
         });
       } catch (err) {
