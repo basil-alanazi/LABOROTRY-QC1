@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import PrintRecordButton from "../../components/PrintRecord.jsx";
 import LabReportsChip from "../../components/hai/LabReportsChip.jsx";
+import FollowUpEvidence from "../../components/hai/FollowUpEvidence.jsx";
 import PrintNoShows from "../../components/hai/PrintNoShows.jsx";
 import { useSeen } from "../../lib/seen.js";
 import { AlertTriangle, Check, FileSpreadsheet, MessageCircle, FileText, Pencil, Plus, Trash2, UserPlus } from "lucide-react";
@@ -1392,6 +1393,7 @@ export default function HaiSurveillance() {
       {tab === "ssi" && ssiView === "doctor" && (isAdmin || lockedDoctor) && (
         <DoctorTrackerTable
           rows={doctorTrackerRows}
+          evidenceAllowed={isAdmin && supabase.isCloudflare}
           onFollowUpFieldChange={(c, i, patch) => updateFollowUp(c, i, patch)}
           onFieldBlurSave={(c) => saveSsiCase(c)}
           onCommentChange={(c, comments) => updateSsiField(c.id, { comments })}
@@ -1431,7 +1433,8 @@ function FollowUpStatusChip({ status }) {
   const text = status.key === "overdue" ? `${t("Overdue")} ${status.days} ${t("days")}` : status.key === "soon" && status.days > 0 ? `${t("Due in")} ${status.days} ${t("days")}` : t(followUpStatusText(status));
   return <span className={`whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ${FOLLOW_UP_STATUS_CLS[status.key]}`}>{text}</span>;
 }
-function DoctorTrackerTable({ rows, onFollowUpFieldChange, onFieldBlurSave, onCommentChange }) {
+function DoctorTrackerTable({ rows, evidenceAllowed, onFollowUpFieldChange, onFieldBlurSave, onCommentChange }) {
+  const visitHeaders = evidenceAllowed ? [...VISIT_FIELD_HEADERS, "Follow-up attachments"] : VISIT_FIELD_HEADERS;
   const { t } = useLanguage();
   const [open, setOpen] = useState([true, true, true]);
   const toggle = (i) => setOpen((o) => o.map((v, k) => (k === i ? !v : v)));
@@ -1458,7 +1461,7 @@ function DoctorTrackerTable({ rows, onFollowUpFieldChange, onFieldBlurSave, onCo
               <th key={h} rowSpan={2} className={`whitespace-nowrap border-b border-slate-200 bg-slate-50 px-1.5 py-1 font-medium align-bottom ${pinned[h] || ""}`}>{t(h)}</th>
             ))}
             {[0, 1, 2].map((i) => (
-              <th key={i} colSpan={open[i] ? VISIT_FIELD_HEADERS.length : 1} className="border-b border-l-2 border-slate-300 p-0 text-center">
+              <th key={i} colSpan={open[i] ? visitHeaders.length : 1} className="border-b border-l-2 border-slate-300 p-0 text-center">
                 <button type="button" onClick={() => toggle(i)} className="flex w-full items-center justify-center gap-1 px-2 py-1 font-semibold text-slate-700 hover:bg-slate-100">
                   {t(FOLLOW_UP_LABELS[i])}
                   <span className="text-[10px] text-slate-400">{open[i] ? "▾" : "▸"}</span>
@@ -1470,7 +1473,7 @@ function DoctorTrackerTable({ rows, onFollowUpFieldChange, onFieldBlurSave, onCo
           <tr>
             {[0, 1, 2].flatMap((i) =>
               open[i]
-                ? VISIT_FIELD_HEADERS.map((h, k) => (
+                ? visitHeaders.map((h, k) => (
                     <th key={`${i}-${h}`} className={`whitespace-nowrap border-b border-slate-200 px-1.5 py-0.5 font-medium ${k === 0 ? "border-l-2 border-l-slate-300" : ""}`}>{t(h)}</th>
                   ))
                 : [<th key={`${i}-closed`} className="border-b border-l-2 border-slate-200 border-l-slate-300 px-1.5 py-0.5 font-medium">{t("Status")}</th>]
@@ -1487,7 +1490,7 @@ function DoctorTrackerTable({ rows, onFollowUpFieldChange, onFieldBlurSave, onCo
               <td className="whitespace-nowrap px-2 py-1.5">{c.treating_doctor}</td>
               {[0, 1, 2].flatMap((i) => {
                 const v = visits[i];
-                if (!v) return [<td key={`${i}-none`} colSpan={open[i] ? VISIT_FIELD_HEADERS.length : 1} className="border-l-2 border-slate-300 px-2 text-slate-300">—</td>];
+                if (!v) return [<td key={`${i}-none`} colSpan={open[i] ? visitHeaders.length : 1} className="border-l-2 border-slate-300 px-2 text-slate-300">—</td>];
                 const { followUp: f, status } = v;
                 if (!open[i]) {
                   return [
@@ -1510,6 +1513,7 @@ function DoctorTrackerTable({ rows, onFollowUpFieldChange, onFieldBlurSave, onCo
                   <td key={`${i}-swab`} className="px-1.5 py-0.5">
                     <SwabSelect value={f.surgical_site_swab_sent} onChange={(e) => onFollowUpFieldChange(c, i, { surgical_site_swab_sent: e.target.value })} onBlur={() => onFieldBlurSave(c)} />
                   </td>,
+                  ...(evidenceAllowed ? [<td key={`${i}-evidence`} className="px-1.5 py-0.5"><FollowUpEvidence caseId={c.id} visit={i} mrn={c.mrn} /></td>] : []),
                 ];
               })}
               <td className="border-l-2 border-slate-300 px-1.5 py-0.5">
