@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { Paperclip, Download, X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Paperclip, Download, Eye, X } from "lucide-react";
 import { supabase } from "../../lib/supabaseClient";
 import { useLanguage } from "../../lib/i18n.jsx";
 
@@ -15,6 +15,34 @@ export default function FollowUpEvidence({ caseId, visit, mrn }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const api = supabase.cf?.ssiFollowUpEvidence;
+  const [previewUrl, setPreviewUrl] = useState(null);
+  const active = useRef(false);
+  useEffect(() => {
+    active.current = true;
+    return () => { active.current = false; };
+  }, []);
+  useEffect(() => () => {
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
+  }, [previewUrl]);
+  function close() {
+    setPreviewUrl(null);
+    setOpen(false);
+  }
+  async function view(item) {
+    if (busy || !/\.(?:jpg|png)$/i.test(item.id)) return;
+    setBusy(true); setError(""); setPreviewUrl(null);
+    try {
+      // Fetch through the same visit-scoped authenticated API as downloads.
+      // Only validated image formats render; PDFs remain download-only.
+      const blob = await api.download(caseId, visit, item.id);
+      if (!["image/jpeg", "image/png"].includes(blob.type)) throw new Error("Image format not supported");
+      if (active.current) setPreviewUrl(URL.createObjectURL(blob));
+    } catch (e) {
+      if (active.current) setError(String(e.message || e));
+    } finally {
+      if (active.current) setBusy(false);
+    }
+  }
   async function refresh() {
     const r = await api.list(caseId, visit);
     if (r.error) throw new Error(r.error.message);
@@ -59,10 +87,10 @@ export default function FollowUpEvidence({ caseId, visit, mrn }) {
       </button>
       {open && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-          <section role="dialog" aria-modal="true" aria-label={t("Follow-up attachments")} className="w-full max-w-lg rounded-2xl bg-white p-4 shadow-xl">
+          <section role="dialog" aria-modal="true" aria-label={t("Follow-up attachments")} className={`max-h-[90vh] w-full overflow-y-auto rounded-2xl bg-white p-4 shadow-xl ${previewUrl ? "max-w-3xl" : "max-w-lg"}`}>
             <div className="flex items-center gap-2">
               <h2 className="flex-1 font-semibold text-slate-800">{t("Follow-up attachments")} · {mrn} · {t("Follow Up")} {visit + 1}</h2>
-              <button type="button" disabled={busy} onClick={() => setOpen(false)} aria-label={t("Close")} className="rounded-lg p-1 hover:bg-slate-100"><X className="h-5 w-5" /></button>
+              <button type="button" disabled={busy} onClick={close} aria-label={t("Close")} className="rounded-lg p-1 hover:bg-slate-100"><X className="h-5 w-5" /></button>
             </div>
             <p className="mt-2 text-xs text-slate-500">{t("Private evidence for this follow-up only. Do not include other patients' information.")}</p>
             <label className="mt-3 block text-sm font-medium text-slate-700">
@@ -73,10 +101,22 @@ export default function FollowUpEvidence({ caseId, visit, mrn }) {
             {error && <p role="alert" className="mt-2 rounded bg-red-50 p-2 text-xs text-red-700">{error}</p>}
             {busy && <p role="status" className="mt-2 text-xs text-slate-500">{t("Loading…")}</p>}
             {!busy && list.length === 0 && !error && <p className="mt-3 text-xs text-slate-500">{t("No attachments")}</p>}
+            {previewUrl && (
+              <div className="mt-3 rounded-lg border border-slate-200 p-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-semibold">{t("Image preview")}</span>
+                  <button type="button" onClick={() => setPreviewUrl(null)} className="rounded border px-2 py-1 text-xs">{t("Close preview")}</button>
+                </div>
+                <img src={previewUrl} alt={t("Follow-up evidence image")} className="mx-auto mt-2 h-auto max-w-full object-contain" onError={() => { setPreviewUrl(null); setError(t("Could not display image")); }} />
+              </div>
+            )}
             <div className="mt-3 max-h-48 space-y-1 overflow-y-auto">
               {list.map(item => (
                 <div key={item.id} className="flex items-center gap-2 rounded border border-slate-200 p-2 text-xs">
                   <div className="min-w-0 flex-1"><p className="break-words font-medium">{item.name}</p><p className="text-slate-500">{item.uploaded ? new Date(item.uploaded).toLocaleString() : ""} · {Math.ceil(item.size / 1024)} KB</p></div>
+                  {/\.(?:jpg|png)$/i.test(item.id) && (
+                    <button type="button" disabled={busy} onClick={() => view(item)} className="flex items-center gap-1 rounded border px-2 py-1 text-teal-700"><Eye className="h-4 w-4" aria-hidden="true" />{t("View")}</button>
+                  )}
                   <button type="button" disabled={busy} onClick={() => download(item)} className="flex items-center gap-1 rounded border px-2 py-1 text-teal-700"><Download className="h-4 w-4" />{t("Download")}</button>
                 </div>
               ))}
