@@ -17,7 +17,7 @@ function checkAccess(session) {
 }
 async function fileBytes(request) {
   const size = request.headers.get("content-length");
-  if (size !== null && (!/^\\d+$/.test(size) || Number(size) > MAX_BYTES)) throw new ApiError("File must be no larger than 5 MB");
+  if (size !== null && (!/^[0-9]+$/.test(size) || Number(size) > MAX_BYTES)) throw new ApiError("File must be no larger than 5 MB");
   if (!request.body) throw new ApiError("File is empty");
   const reader = request.body.getReader();
   const chunks = [];

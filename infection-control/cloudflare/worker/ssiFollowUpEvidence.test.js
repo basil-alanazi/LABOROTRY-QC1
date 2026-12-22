@@ -37,10 +37,11 @@ const env = {
 };
 const token = async (user, hash = fakeUsers[user].password_hash, claimRole = fakeUsers[user].role) =>
   signToken({uid:user, role:claimRole, pv:passwordFingerprint(hash)}, SECRET);
-async function api(path, {method="GET", user, bearer, body, type, cookie}={}) {
+async function api(path, {method="GET", user, bearer, body, type, cookie, contentLength}={}) {
   const headers = {};
   if (user || bearer) headers.authorization = "Bearer " + (bearer || await token(user));
   if (type) headers["content-type"] = type;
+  if (contentLength !== undefined) headers["content-length"] = String(contentLength);
   if (cookie) headers.cookie = cookie;
   const req = new Request("https://synthetic.invalid" + path, {method, headers, body});
   return worker.fetch(req, env);
@@ -107,4 +108,19 @@ test("reject invalid case/index, path, MIME, magic bytes, sizes and unapproved m
   assert.equal(r2Operations,before);
   assert.equal((await api(visit(A,2),{user:"ic",method:"POST",type:"image/png",body:png})).status,200);
   assert.equal((await api(visit(B,2),{user:"ic",method:"POST",type:"application/pdf",body:new Uint8Array([37,80,68,70,45,49,46,55])})).status,200);
+});
+
+test("browser Content-Length accepts small JPEG, rejects malformed and oversized lengths", async () => {
+  const jpeg = new Uint8Array(21652);
+  jpeg.set([255,216,255,224]); jpeg.set([255,217], jpeg.length - 2);
+  const uploaded = await api(visit(A,1), {method:"POST",user:"owner",type:"image/jpeg",body:jpeg,contentLength:jpeg.byteLength});
+  assert.equal(uploaded.status,200);
+  const item=(await uploaded.json()).data;
+  assert.equal(item.size,21652);
+  const downloaded=await api(visit(A,1,item.id),{user:"ic"});
+  assert.deepEqual(new Uint8Array(await downloaded.arrayBuffer()),jpeg);
+  for(const contentLength of ["bad", "5242881"]) {
+    const rejected=await api(visit(A,1),{method:"POST",user:"owner",type:"image/jpeg",body:jpeg,contentLength});
+    assert.equal(rejected.status,400);
+  }
 });
