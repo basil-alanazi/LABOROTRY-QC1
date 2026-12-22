@@ -221,6 +221,8 @@ class PollingChannel {
   }
 }
 
+const evidenceUrl = (caseId, visit) => "/api/ssi-follow-up-evidence/" + encodeURIComponent(caseId) + "/" + encodeURIComponent(visit);
+
 export function createCloudflareClient() {
   return {
     isMock: false,
@@ -252,6 +254,17 @@ export function createCloudflareClient() {
         });
       },
       yaminSsiDashboard: (year, signal) => call(`/api/reports/yamin-ssi?year=${encodeURIComponent(year)}`, { signal }),
+      ssiFollowUpEvidence: {
+        list: (caseId, visit) => call(evidenceUrl(caseId, visit)),
+        upload: (caseId, visit, file) => call(evidenceUrl(caseId, visit), {
+          method: "POST", headers: {"content-type": file.type}, body: file,
+        }),
+        download: async (caseId, visit, fileId) => {
+          const res = await fetch(evidenceUrl(caseId, visit) + "/" + encodeURIComponent(fileId), {headers: authHeaders(), cache: "no-store"});
+          if (!res.ok) throw new Error("Could not download attachment");
+          return res.blob();
+        },
+      },
       hasToken: () => !!getToken(),
     },
   };
