@@ -76,6 +76,7 @@
  /* Preserve the dashboard palette when printing in color. Border weight,
     dashed shortfall icons and exact numeric labels remain distinguishable
     when the printer is configured for grayscale. */
+ body[data-print-portal]:has(.aiir-compact) { background:#fff!important; }
  .aiir-visuals { --aiir-ink:#222; print-color-adjust:exact; -webkit-print-color-adjust:exact; }
  .aiir-formula-unit { break-inside:avoid; }
  .aiir-trends,.aiir-room-card { break-inside:avoid; }
