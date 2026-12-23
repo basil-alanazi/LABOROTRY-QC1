@@ -30,6 +30,7 @@ import {
   Award,
   CalendarClock,
   ClipboardPen,
+  Calculator,
 } from "lucide-react";
 import { useAuth } from "../../lib/auth.jsx";
 import { useLanguage } from "../../lib/i18n.jsx";
@@ -125,6 +126,8 @@ export default function Layout({ children }) {
       items: [
         canViewHaiSurveillance && { to: "/hai-surveillance", icon: Activity, label: "HAI Surveillance", badge: overdueFollowUpCount },
         isAdmin && { to: "/hai-report", icon: BarChart3, label: "HAI Report & Statistics" },
+        isAdmin && { to: "/aiir-calculator", icon: Calculator, label: "AIIR Room Calculator" },
+        isAdmin && { to: "/monthly-isolation", icon: CalendarDays, label: "Monthly Isolation Report" },
         isAdmin && { to: "/monthly-sheets", icon: CalendarDays, label: "Monthly Surveillance Sheets" },
         canViewHaiSurveillance && !(session?.haiScope && !isAdmin) && { to: "/hai-monthly-indicators", icon: Dna, label: "Monthly IPC Indicator" },
         canOpenSsiCharts(session, supabase) && { to: "/ssi-charts", icon: BarChart3, label: "SSI Charts" },
