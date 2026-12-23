@@ -3,7 +3,8 @@ import { Calculator, Printer } from "lucide-react";
 import { useLanguage } from "../../lib/i18n.jsx";
 import PrintPortal from "../../components/PrintPortal.jsx";
 import rabiaLogo from "../../assets/rabia-logo.jpg";
-import { calculateAiir, DAYS_PER_YEAR } from "./aiirCalculation.js";
+import { calculateAiir } from "./aiirCalculation.js";
+import AiirVisuals from "./AiirVisuals.jsx";
 
 const GUIDE = "https://jed-s3.bluvalt.com/psj1-ifn-s3-ifn01/files/April2025/Prediction%20Guide%20for%20the%20Required%20Number%20of%20Airborne%20Infection%20Isolation%20Room%20%28AIIR%29.PDF#page=6";
 const fmt = n => Number(n).toLocaleString("en-US", { maximumFractionDigits: 2 });
@@ -34,18 +35,8 @@ export default function AiirCalculator() {
   const cohortLabel = label("Cases included in LOS calculation", "عدد الحالات الداخلة في متوسط مدة العزل");
   const caution = label("Planning estimate only. Review with the IPC committee and hospital administration; consider facility risk, services and peak demand before approval.", "هذا تقدير للتخطيط فقط. يُراجع مع لجنة مكافحة العدوى وإدارة المستشفى، مع مراعاة المخاطر والخدمات وأوقات الذروة قبل الاعتماد.");
   const zeroWarning = label("A zero-case year has been entered with zero stay. The guide does not specify how to average years with no cases; verify this treatment before approval.", "تم إدخال سنة بلا حالات بمدة صفر. الدليل لا يحدد طريقة احتساب السنوات بلا حالات؛ تحقّق من هذه الطريقة قبل الاعتماد.");
-  const calcText = result ? `${fmt(result.caseAverage)} × ${fmt(result.losAverage)} ÷ ${DAYS_PER_YEAR} ≈ ${fmt(result.unrounded)} → ${result.required}` : "";
   const dateText = new Date().toLocaleDateString("en-GB");
   const printAllowed = result && (available === "" || actual !== null);
-  const metrics = result ? [
-    [label("Average annual cases", "متوسط الحالات السنوي"), fmt(result.caseAverage)],
-    [label("Average LOS (days)", "متوسط مدة البقاء (يوم)"), fmt(result.losAverage)],
-    [label("Required rooms (rounded up)", "الغرف المطلوبة (تقريب للأعلى)"), result.required],
-    ...(actual !== null ? [
-      [label("Existing operational rooms", "الغرف الجاهزة الموجودة"), actual],
-      [label("Additional rooms indicated", "الغرف الإضافية المقدّرة"), gap],
-    ] : []),
-  ] : [];
 
   return (
     <div className="mx-auto max-w-5xl space-y-5">
@@ -86,10 +77,7 @@ export default function AiirCalculator() {
       </div>
       {result && <section className="rounded-xl border border-teal-200 bg-white p-5 shadow-sm" aria-live="polite">
         <h2 className="text-lg font-bold">{label("Calculated requirement", "نتيجة تقدير الاحتياج")}</h2>
-        <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3">
-          {metrics.map(([name, value]) => <div className="rounded-lg border border-slate-200 bg-slate-50 p-3" key={name}><div className="text-xs text-slate-600">{name}</div><div className="mt-1 text-2xl font-bold text-teal-700">{value}</div></div>)}
-        </div>
-        <p className="mt-4 text-center font-mono text-lg font-semibold" dir="ltr">{calcText}</p>
+        <AiirVisuals result={result} actual={actual} gap={gap} label={label}/>
         <p className="mt-1 text-center text-xs text-slate-500">{label("Rounded up once after using the unrounded three-year averages.", "التقريب للأعلى مرة واحدة بعد استخدام متوسطات السنوات الثلاث دون تقريب.")}</p>
         {result.zeroCaseYear && <p className="mt-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">{zeroWarning}</p>}
         <p className="mt-3 text-sm text-slate-600">{caution}</p><p className="mt-2 text-sm font-medium text-slate-700">{minimum}</p>
@@ -103,20 +91,20 @@ export default function AiirCalculator() {
       </section>
       {printAllowed && <PrintPortal>
         <article dir={ar ? "rtl" : "ltr"} className="mx-auto max-w-[190mm] p-4 text-black print:text-black">
-          <header className="mb-5 flex items-center justify-between gap-5 border-b-2 border-black pb-3">
-            <img src={rabiaLogo} alt="Rabia Hospital" className="h-14 w-auto object-contain"/>
+          <header className="mb-3 flex items-center justify-between gap-5 border-b-2 border-black pb-3">
+            <img src={rabiaLogo} alt="Rabia Hospital" className="h-12 w-auto object-contain"/>
             <div className="text-end"><h1 className="text-xl font-bold">{title}</h1><p className="text-sm">{label("Infection Prevention & Control • Assessment", "مكافحة العدوى • تقييم الاحتياج")} · {dateText}</p></div>
           </header>
           <table className="w-full border-collapse text-sm">
-            <thead><tr>{[label("Year", "السنة"), caseLabel, ...(mode === "total" ? [totalLabel, cohortLabel] : []), stayLabel].map(h => <th className="border border-black p-2 text-start" key={h}>{h}</th>)}</tr></thead>
-            <tbody>{result.rows.map(r => <tr key={r.year}><td className="border border-black p-2">{r.year}</td><td className="border border-black p-2">{r.cases}</td>{mode === "total" && <><td className="border border-black p-2">{fmt(r.duration)}</td><td className="border border-black p-2">{r.losCases}</td></>}<td className="border border-black p-2">{fmt(r.los)}</td></tr>)}
-            <tr className="font-bold"><td className="border border-black p-2">{label("Average", "المتوسط")}</td><td className="border border-black p-2">{fmt(result.caseAverage)}</td>{mode === "total" && <><td className="border border-black p-2">—</td><td className="border border-black p-2">—</td></>}<td className="border border-black p-2">{fmt(result.losAverage)}</td></tr></tbody>
+            <thead><tr>{[label("Year", "السنة"), caseLabel, ...(mode === "total" ? [totalLabel, cohortLabel] : []), stayLabel].map(h => <th className="border border-black p-1.5 text-start" key={h}>{h}</th>)}</tr></thead>
+            <tbody>{result.rows.map(r => <tr key={r.year}><td className="border border-black p-1.5">{r.year}</td><td className="border border-black p-1.5">{r.cases}</td>{mode === "total" && <><td className="border border-black p-1.5">{fmt(r.duration)}</td><td className="border border-black p-1.5">{r.losCases}</td></>}<td className="border border-black p-1.5">{fmt(r.los)}</td></tr>)}
+            <tr className="font-bold"><td className="border border-black p-1.5">{label("Average", "المتوسط")}</td><td className="border border-black p-1.5">{fmt(result.caseAverage)}</td>{mode === "total" && <><td className="border border-black p-1.5">—</td><td className="border border-black p-1.5">—</td></>}<td className="border border-black p-1.5">{fmt(result.losAverage)}</td></tr></tbody>
           </table>
-          <div className="my-4 border-2 border-black p-3 text-center"><p className="font-mono" dir="ltr">{calcText}</p><p className="mt-2 text-lg font-bold">{label("Estimated required AIIRs:", "العدد المقدّر للغرف المطلوبة:")} {result.required}</p>{actual !== null && <p>{label("Existing:", "الموجودة:")} {actual} | {label("Estimated additional:", "الإضافية المقدّرة:")} {gap}</p>}</div>
+          <div className="my-3"><AiirVisuals result={result} actual={actual} gap={gap} label={label} compact/></div>
           <p className="text-xs">{caution}</p><p className="mt-2 text-xs font-bold">{minimum}</p>{result.zeroCaseYear && <p className="mt-2 text-xs font-bold">{zeroWarning}</p>}
-          <p className="mt-2 text-xs">{sourceTitle}</p><p className="mt-1 break-all text-[9px]" dir="ltr">{GUIDE}</p>
-          <div className="mt-4 border border-black p-3 text-sm"><p className="font-bold">{label("Risk assessment / comments", "تقييم المخاطر / الملاحظات")}</p><p className="mt-2 min-h-10 whitespace-pre-wrap break-words">{notes || "_____________________________________________"}</p></div>
-          <div className="mt-8 grid grid-cols-2 gap-8 text-sm"><div><p className="font-bold">{label("Prepared by", "أعده")}</p><p>{label("Head of Infection Control", "رئيس مكافحة العدوى")}</p><p className="mt-8 border-t border-black pt-1">{label("Name / Signature / Date", "الاسم / التوقيع / التاريخ")}</p></div><div><p className="font-bold">{label("Approved by", "اعتمده")}</p><p>{label("Hospital Director", "مدير المستشفى")}</p><p className="mt-8 border-t border-black pt-1">{label("Name / Signature / Date", "الاسم / التوقيع / التاريخ")}</p></div></div>
+          <p className="mt-2 text-xs"><a className="underline" href={GUIDE}>{sourceTitle}</a></p>
+          <div className="mt-3 border border-black p-2 text-sm"><p className="font-bold">{label("Risk assessment / comments", "تقييم المخاطر / الملاحظات")}</p><p className="mt-1 min-h-7 whitespace-pre-wrap break-words">{notes || "_____________________________________________"}</p></div>
+          <div className="mt-4 grid grid-cols-2 gap-8 text-sm"><div><p className="font-bold">{label("Prepared by", "أعده")}</p><p>{label("Head of Infection Control", "رئيس مكافحة العدوى")}</p><p className="mt-5 border-t border-black pt-1">{label("Name / Signature / Date", "الاسم / التوقيع / التاريخ")}</p></div><div><p className="font-bold">{label("Approved by", "اعتمده")}</p><p>{label("Hospital Director", "مدير المستشفى")}</p><p className="mt-5 border-t border-black pt-1">{label("Name / Signature / Date", "الاسم / التوقيع / التاريخ")}</p></div></div>
         </article>
       </PrintPortal>}
     </div>
