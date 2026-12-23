@@ -1351,6 +1351,7 @@ export const ar = {
   "Type to search diseases…": "اكتب للبحث عن المرض…",
   "HAI Report & Statistics": "تقرير وإحصائيات HAI",
   "AIIR Room Calculator": "حاسبة غرف العزل التنفسي",
+  "Monthly Isolation Report": "تقرير العزل الشهري",
   "HAI Surveillance Report": "تقرير ترصد العدوى (HAI)",
   "Computed automatically from the surveillance data — device days, rates, SSI, hand hygiene and MDROs.": "محسوب تلقائياً من بيانات الترصد — أيام الأجهزة، المعدلات، SSI، نظافة اليدين، والبكتيريا المقاومة.",
   "Year": "السنة",
