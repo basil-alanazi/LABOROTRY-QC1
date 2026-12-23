@@ -73,15 +73,14 @@
 .aiir-compact .aiir-room-legend { margin-top:4px; }
 .aiir-compact .aiir-capacity-counts strong { font-size:18px; }
 @media print {
- .aiir-visuals { --aiir-ink:#111;--aiir-case:#333;--aiir-stay:#666;--aiir-day:#555;--aiir-room:#111; print-color-adjust:exact; -webkit-print-color-adjust:exact; }
+ /* Preserve the dashboard palette when printing in color. Border weight,
+    dashed shortfall icons and exact numeric labels remain distinguishable
+    when the printer is configured for grayscale. */
+ .aiir-visuals { --aiir-ink:#222; print-color-adjust:exact; -webkit-print-color-adjust:exact; }
  .aiir-formula-unit { break-inside:avoid; }
  .aiir-trends,.aiir-room-card { break-inside:avoid; }
- .aiir-trend-card,.aiir-room-card { border-color:#555; }
- .aiir-node { background:white!important;box-shadow:none; }
- .aiir-room-icon.is-present { color:#111;background:#e5e5e5!important; }
- .aiir-room-icon.is-needed { color:#111;background:white!important;border-style:dashed; }
- .aiir-room-legend .present,.aiir-capacity-fill { background:#333!important;color:#111; }
- .aiir-room-legend .needed { color:#111; }
- .aiir-bar-cases { background:#333!important; }
- .aiir-bar-stay { background:#999!important;border:1px solid #333; }
+ .aiir-trend-card,.aiir-room-card { border-color:#777; }
+ .aiir-node { box-shadow:none; }
+ .aiir-room-icon.is-present { border-style:solid; }
+ .aiir-room-icon.is-needed { border-style:dashed; }
 }
