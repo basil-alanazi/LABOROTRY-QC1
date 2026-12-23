@@ -85,3 +85,28 @@
  .aiir-room-icon.is-present { border-style:solid; }
  .aiir-room-icon.is-needed { border-style:dashed; }
 }
+
+/* Editorial, high-contrast clinical report palette. SVGs stay crisp on paper. */
+.aiir-visuals{--aiir-ink:#17374e;--aiir-case:#1768a5;--aiir-stay:#007d82;--aiir-day:#64748b;--aiir-room:#176c54}
+.aiir-formula{gap:12px}
+.aiir-node{width:112px;height:84px;border-radius:16px;box-shadow:0 3px 12px #123b5410;align-items:center;border-width:1px}
+.aiir-cases{background:#e9f4fd}.aiir-stay{background:#e8f8f6}.aiir-days{background:#eef2f6}.aiir-rooms{background:#e2f5ed;border:2px solid #176c54}
+.aiir-operator{right:-20px;top:25px;color:#64748b}
+.aiir-node-label{font-weight:700;color:#17374e}
+.aiir-caption{color:#234e68;background:#f1f6fa;border-radius:8px;padding:7px}
+.aiir-trend-card,.aiir-room-card{border:1px solid #cbdce7;border-radius:14px;box-shadow:0 4px 16px #17374e08;background:#fff}
+.aiir-trend-card h3,.aiir-room-header h3{color:#17374e}
+.aiir-trend-cases{color:var(--aiir-case)}.aiir-trend-stay{color:var(--aiir-stay)}
+.aiir-linechart{width:100%;display:block;max-height:180px;overflow:visible}
+.aiir-room-icon{flex-direction:column;min-width:66px;height:66px;border-radius:10px;padding:4px}
+.aiir-room-art{width:50px;height:40px}
+.aiir-room-icon.is-present{color:#176c54;background:#e6f7ee}
+.aiir-room-icon.is-needed{color:#bb4e32;background:#fff0ea}
+.aiir-room-legend .present,.aiir-capacity-fill{background:#176c54}.aiir-room-legend .needed{color:#bb4e32}
+.aiir-compact .aiir-node{width:92px;height:65px;border-radius:10px}
+.aiir-compact .aiir-operator{top:17px}
+.aiir-compact .aiir-linechart{max-height:90px}
+.aiir-compact .aiir-room-icon{min-width:44px;height:43px}
+.aiir-compact .aiir-room-icon .aiir-room-art{width:33px;height:27px}
+@media(max-width:600px){.aiir-formula{gap:4px}.aiir-node{width:63px;height:58px;border-radius:9px}.aiir-operator{right:-10px;top:15px}.aiir-node-label{max-width:80px}.aiir-linechart{max-height:110px}}
+@media print{.aiir-visuals{print-color-adjust:exact;-webkit-print-color-adjust:exact}.aiir-trend-card,.aiir-room-card{box-shadow:none}}

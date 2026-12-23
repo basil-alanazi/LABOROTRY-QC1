@@ -27,15 +27,16 @@ function Trends({ result, label }) {
   return <div className="aiir-trends">
     {series.map(({key,title,icon:Icon,color})=>{
       const max=Math.max(1,...result.rows.map(r=>r[key]));
-      return <div className="aiir-trend-card" key={key}>
+      const coords=result.rows.map((r,i)=>({x:44+i*126,y:100-69*r[key]/max, ...r}));
+      const points=coords.map(r=>[r.x,r.y].join(",")).join(" ");
+      return <div className={`aiir-trend-card aiir-trend-${color}`} key={key}>
         <h3><Icon size={15} aria-hidden="true"/>{title}</h3>
-        <div className="aiir-bars" role="img" aria-label={`${title}: ${result.rows.map(r=>`${r.year}: ${fmt(r[key])}`).join(", ")}`}>
-          {result.rows.map(r=><div className="aiir-bar-item" key={r.year}>
-            <strong>{fmt(r[key])}</strong>
-            <div className="aiir-bar-track"><div className={`aiir-bar aiir-bar-${color}`} style={{height:`${Math.max(r[key] ? 4 : 0, 100*r[key]/max)}%`}}/></div>
-            <span>{r.year}</span>
-          </div>)}
-        </div>
+        <svg className="aiir-linechart" viewBox="0 0 340 130" role="img" aria-label={`${title}: ${result.rows.map(r=>`${r.year}: ${fmt(r[key])}`).join(", ")}`}>
+          {[31,65,100].map(y=><line key={y} x1="22" x2="318" y1={y} y2={y} stroke="#dce5ec" strokeDasharray={y===100?"0":"4 4"}/>)}
+          <polygon points={`44,100 ${points} 296,100`} fill="currentColor" opacity=".13"/>
+          <polyline points={points} fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinejoin="round" strokeLinecap="round"/>
+          {coords.map(r=><g key={r.year}><circle cx={r.x} cy={r.y} r="5" fill="white" stroke="currentColor" strokeWidth="3"/><text x={r.x} y={r.y-10} textAnchor="middle" fontSize="12" fontWeight="700" fill="currentColor">{fmt(r[key])}</text><text x={r.x} y="118" textAnchor="middle" fontSize="11" fill="#334155">{r.year}</text></g>)}
+        </svg>
       </div>;
     })}
   </div>;
@@ -57,7 +58,7 @@ function Rooms({ result, actual, gap, label }) {
       </div>}
     </div>
     {required>0 && (required<=12 ? <div className="aiir-room-icons" aria-label={label("Required rooms (room icons)","الغرف المطلوبة (أيقونات)")}>
-      {Array.from({length:iconCount},(_,i)=><div key={i} className={`aiir-room-icon ${comparable ? (i<filled?"is-present":"is-needed") : "is-unknown"}`}><DoorOpen size={24} aria-hidden="true"/><span>{i+1}</span></div>)}
+      {Array.from({length:iconCount},(_,i)=><div key={i} className={`aiir-room-icon ${comparable ? (i<filled?"is-present":"is-needed") : "is-unknown"}`}><svg viewBox="0 0 68 52" className="aiir-room-art" aria-hidden="true"><path d="M4 17 34 3 64 17v30H4z" fill="currentColor" opacity=".09"/><path d="M4 17 34 3 64 17v30H4zM4 17h60M35 47V24h16v23M11 28h18v13H11z" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinejoin="round"/><path d="M16 34h8m-4-4v8M41 35h3M54 31h7m-3-3 3 3-3 3" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/></svg><span>{i+1}</span></div>)}
     </div>:<div className="aiir-capacity-bar" role="img" aria-label={label("Proportion of estimated required rooms already available","نسبة الغرف المطلوبة المتوفرة")}><div className="aiir-capacity-fill" style={{width:`${100*filled/required}%`}}/></div>)}
     {comparable && <div className="aiir-room-legend"><span><i className="present"/>{label("Available within estimate","المتوفرة ضمن التقدير")} {filled}</span><span><i className="needed"/>{label("Estimated shortfall","النقص المقدّر")} {gap}</span>{extra>0&&<span>{label("Above estimate","فوق التقدير")}: {extra}</span>}</div>}
     {!comparable&&<p className="aiir-unknown">{label("Enter existing operational rooms to see the planning gap.","أدخل عدد الغرف الموجودة لعرض الفرق المقدّر.")}</p>}
