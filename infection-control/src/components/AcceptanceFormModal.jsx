@@ -5,6 +5,7 @@ import { useAuth } from "../lib/auth.jsx";
 import { useLanguage } from "../lib/i18n.jsx";
 import rabiaLogo from "../assets/rabia-logo.jpg";
 import PrintPortal from "./PrintPortal";
+import HistoricalPaperForms from "./HistoricalPaperForms.jsx";
 import DateInput from "./DateInput.jsx";
 
 const ACCEPTANCE_BUCKET = "employee-health-attachments";
@@ -148,6 +149,7 @@ export default function AcceptanceFormModal({ emp, item, batchNo: initialBatchNo
         </div>
 
         <div className="flex-1 overflow-y-auto px-5 py-4">
+          <HistoricalPaperForms emp={emp} kind="vaccination" />
           {!loadingHistory && history.length > 0 && (
             <div className="mb-4">
               <p className="mb-1 text-xs font-bold text-slate-600">{t("Past acceptances")}</p>
