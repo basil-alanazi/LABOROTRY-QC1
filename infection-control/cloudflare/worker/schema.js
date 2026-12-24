@@ -78,6 +78,7 @@ export const TABLES = {"agreement_tracker":{"cols":{"id":{"t":"u","nn":1,"def":"
 "date":{"t":"d","nn":1,"def":"@today"},
 "patient_name":{"t":"s","nn":1},
 "rh_no":{"t":"s","nn":1,"def":""},
+"department":{"t":"s"},
 "status":{"t":"s","nn":1,"def":"suspected"},
 "disease_type_id":{"t":"u"},
 "disease_name":{"t":"s","nn":1,"def":""},

@@ -34,3 +34,5 @@
 .mi-print .mi-track{height:12px}.mi-print .mi-bar-row{font-size:10px;margin:5px 0;grid-template-columns:minmax(75px,105px) 1fr 24px}.mi-print .mi-room-art{width:70px;flex-basis:70px}.mi-print .mi-capacity-values strong{font-size:18px}
 @media(max-width:560px){.mi-page .mi-chart-composition{grid-template-columns:1fr}.mi-page .mi-ring-panel{display:grid;grid-template-columns:1fr 1fr;align-items:center}.mi-page .mi-ring-panel h3{grid-column:1/-1}.mi-page .mi-capacity-visual{flex-wrap:wrap}.mi-page .mi-room-art{width:90px;flex-basis:90px}.mi-page .mi-capacity-values{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media print{.mi-print .mi-chart-composition{break-inside:avoid}.mi-print .mi-table thead{display:table-header-group}}
+
+.mi-department{margin-top:14px}.mi-department .mi-chart{margin-bottom:10px}.mi-department .mi-table-wrap{overflow-x:auto}.mi-print .mi-department .mi-chart{break-inside:auto}.mi-print .mi-department .mi-bar-row{break-inside:avoid}

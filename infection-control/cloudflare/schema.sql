@@ -95,6 +95,7 @@ CREATE TABLE IF NOT EXISTS "communicable_cases" (
   "date" TEXT,
   "patient_name" TEXT,
   "rh_no" TEXT DEFAULT '',
+  "department" TEXT,
   "status" TEXT DEFAULT 'suspected',
   "disease_type_id" TEXT,
   "disease_name" TEXT DEFAULT '',

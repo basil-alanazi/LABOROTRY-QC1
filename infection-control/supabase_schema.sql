@@ -437,6 +437,7 @@ create table if not exists communicable_cases (
   date date not null default current_date,
   patient_name text not null,
   rh_no text not null default '',
+  department text,
   status text not null default 'suspected', -- suspected | confirmed
   disease_type_id uuid references disease_types(id),
   disease_name text not null default '',
@@ -458,6 +459,7 @@ create table if not exists communicable_cases (
 );
 
 alter table disease_types enable row level security;
+alter table communicable_cases add column if not exists department text;
 alter table communicable_cases enable row level security;
 create policy "allow all disease_types" on disease_types for all using (true) with check (true);
 create policy "allow all communicable_cases" on communicable_cases for all using (true) with check (true);
