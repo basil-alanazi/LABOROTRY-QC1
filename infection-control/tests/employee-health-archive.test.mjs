@@ -1,0 +1,16 @@
+import {test} from "node:test";
+import assert from "node:assert/strict";
+import {handleEmployeeHealthArchive as run} from "../cloudflare/worker/employeeHealthArchive.js";
+const owner={role:"owner",uid:"test-owner"},ic={role:"ic",uid:"test-ic"};
+function memory(){
+  const data=new Map();let calls=0;
+  const files={async head(k){calls++;return data.get(k)||null},async get(k){calls++;return data.get(k)||null},async put(k,b,opts){calls++;if(data.has(k))return null;const obj={key:k,size:b.length,body:b,uploaded:new Date(),customMetadata:opts.customMetadata};data.set(k,obj);return obj},async list({prefix}){calls++;return {objects:[...data.values()].filter(x=>x.key.startsWith(prefix)),truncated:false}}};
+  return {FILES:files,data,get calls(){return calls}};
+}
+const base="https://example.invalid/api/employee-health-archive/";
+const req=(env,session,category="ppd-refusal",method="GET",body=null,type="application/pdf")=>{const url=new URL(base+category+(method==="POST"?"?name=synthetic.pdf":""));return run(new Request(url,{method,...(body?{body,headers:{"content-type":type}}:{})}),env,session,url)};
+const pdf=new TextEncoder().encode("%PDF-1.7\nsynthetic");
+test("only owner/IC can list or upload; no R2 access on rejection",async()=>{const env=memory();for(const session of [null,{role:"doctor",empHealth:true},{role:"staff"},{role:"ic",mustChangePassword:true}]){await assert.rejects(req(env,session));await assert.rejects(req(env,session,"ppd-refusal","POST",pdf));}assert.equal(env.calls,0);});
+test("PDFs save with no public path, dedupe within category",async()=>{const env=memory();const first=(await (await req(env,owner,"ppd-refusal","POST",pdf)).json()).data;assert.equal(first.duplicate,false);const dup=(await(await req(env,ic,"ppd-refusal","POST",pdf)).json()).data;assert.equal(dup.duplicate,true);assert.equal(first.id,dup.id);assert.equal(env.data.size,1);assert.ok([...env.data.keys()][0].startsWith("_private_employee_health_archive/ppd-refusal/"));assert.equal((await(await req(env,ic,"vaccination")).json()).data.length,0);assert.equal((await(await req(env,ic)).json()).data.length,1);});
+test("download requires owner/IC and is attachment, no-store; wrong category fails",async()=>{const env=memory();const saved=(await(await req(env,owner,"vaccination","POST",pdf)).json()).data;await assert.rejects(req(env,{role:"staff",empHealth:true},"vaccination/"+saved.id));await assert.rejects(req(env,ic,"ppd-refusal/"+saved.id));const response=await req(env,ic,"vaccination/"+saved.id);assert.match(response.headers.get("content-disposition"),/^attachment/);assert.match(response.headers.get("cache-control"),/no-store/);assert.deepEqual(new Uint8Array(await response.arrayBuffer()),pdf);});
+test("reject spoofed MIME, invalid signature, oversize and invalid categories",async()=>{const env=memory();await assert.rejects(req(env,owner,"ppd-refusal","POST",pdf,"text/html"));await assert.rejects(req(env,owner,"ppd-refusal","POST",new TextEncoder().encode("not pdf")));const url=new URL(base+"ppd-refusal");await assert.rejects(run(new Request(url,{method:"POST",headers:{"content-type":"application/pdf","content-length":String(26*1024*1024)},body:pdf}),env,owner,url));await assert.rejects(req(env,owner,"unknown","POST",pdf));assert.equal(env.data.size,0);});
