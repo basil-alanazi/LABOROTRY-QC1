@@ -5,6 +5,7 @@ import { useAuth } from "../lib/auth.jsx";
 import { useLanguage } from "../lib/i18n.jsx";
 import rabiaLogo from "../assets/rabia-logo.jpg";
 import PrintPortal from "./PrintPortal";
+import HistoricalPaperForms from "./HistoricalPaperForms.jsx";
 
 const REFUSAL_BUCKET = "employee-health-attachments";
 const todayStr = () => new Date().toISOString().slice(0, 10);
@@ -202,6 +203,7 @@ export default function RefusalFormModal({ emp, vaccineItems, onClose, flash, on
         </div>
 
         <div className="flex-1 overflow-y-auto px-5 py-4">
+          <HistoricalPaperForms emp={emp} kind="ppd-refusal" />
           {!loadingHistory && history.length > 0 && (
             <div className="mb-4">
               <p className="mb-1 text-xs font-bold text-slate-600">{t("Past refusals")}</p>
