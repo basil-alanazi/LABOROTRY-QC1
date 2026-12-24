@@ -1,7 +1,7 @@
 import {useEffect,useState} from "react";
 import {getToken} from "../lib/cfClient";
 function headers(){const token=getToken();return token?{authorization:"Bearer "+token}:{};}
-export default function HistoricalPaperForms({emp,kind}){
+export default function HistoricalPaperForms({emp,kind,history=[],loadingHistory=false,historyTitle,renderElectronicRow}){
  const [rows,setRows]=useState([]),[error,setError]=useState(""),[loading,setLoading]=useState(true);
  const base="/api/employee-paper-forms/"+encodeURIComponent(emp.id)+"/"+kind;
  useEffect(()=>{
@@ -12,12 +12,21 @@ export default function HistoricalPaperForms({emp,kind}){
  async function download(record){
  try{setError("");const res=await fetch(base+"/"+record.date+"/"+record.file,{headers:headers(),cache:"no-store"});if(!res.ok)throw new Error("Could not open paper record");const blob=await res.blob(),url=URL.createObjectURL(blob),link=document.createElement("a");link.href=url;link.download="historical-paper-"+kind+"-"+record.date+".pdf";link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}catch(e){setError(e.message);}
  }
- return <section className="my-3 rounded-lg border border-slate-200 bg-slate-50 p-3">
- <p className="text-xs font-bold text-slate-700">{kind==="ppd-refusal"?"Historical paper refusal forms":"Historical vaccine administration records"}</p>
- <p className="mt-1 text-xs text-slate-500">Original signed paper evidence (not a new electronic signature or consent). The date shown is the documented paper date; import does not change current clinical status or stock.</p>
- {kind==="vaccination"&&<p className="mt-1 text-xs text-slate-500">Evidence may include other vaccine doses for this employee; review the original row before interpreting it.</p>}
- {loading&&<p className="mt-2 text-xs" role="status">Loading historical records…</p>}{error&&<p className="mt-2 text-xs text-red-700" role="alert">{error}</p>}
- {!loading&&!error&&!rows.length&&<p className="mt-2 text-xs text-slate-500">No historical paper record.</p>}
- <ul className="mt-2 divide-y divide-slate-200">{rows.map(row=><li className="flex items-center justify-between gap-2 py-2 text-xs" key={row.date+"/"+row.file}><div><strong>{row.date}</strong><span className="ml-2 text-slate-600">Original scan · {row.file.split("-")[0].toUpperCase()}</span>{row.imported&&<div className="text-slate-500">Imported {row.imported.slice(0,10)}</div>}</div><button type="button" onClick={()=>download(row)} className="rounded border border-teal-600 px-2 py-1 font-medium text-teal-700">Open signed scan (PDF)</button></li>)}</ul>
- </section>;
+ const electronic=loadingHistory?[]:history.map(row=>({source:"electronic",date:(kind==="vaccination"?row.date_given:null)||row.created_at?.slice(0,10)||"",row,key:"electronic:"+row.id}));
+ const paper=rows.map(row=>({source:"paper",date:row.date,row,key:"paper:"+row.date+"/"+row.file}));
+ const entries=[...electronic,...paper].sort((a,b)=>b.date.localeCompare(a.date));
+ if(!entries.length&&!loading&&!error)return null;
+ return <div className="mb-4">
+  <p className="mb-1 text-xs font-bold text-slate-600">{historyTitle}</p>
+  {loading&&<p className="mb-1 text-xs text-slate-500" role="status">Loading paper records…</p>}
+  {error&&<p className="mb-1 text-xs text-red-700" role="alert">{error}</p>}
+  <div className="flex flex-col gap-1">
+   {entries.map(entry=> entry.source==="electronic"?renderElectronicRow(entry.row):<div key={entry.key} className="flex items-center justify-between gap-2 rounded-lg border border-slate-200 px-3 py-1.5 text-xs">
+    <div className="text-slate-600"><strong>{entry.date}</strong> — {kind==="ppd-refusal"?"PPD refusal":"Vaccine administration"} <span className="ml-1 rounded bg-slate-100 px-1 text-slate-500">Signed paper record</span>
+      <div className="text-slate-500">Original signed scan{entry.row.imported?" · Imported "+entry.row.imported.slice(0,10):""}. Not a new electronic consent.</div>
+    </div>
+    <button type="button" onClick={()=>download(entry.row)} className="shrink-0 rounded border border-teal-600 px-2 py-1 font-medium text-teal-700">Open original PDF</button>
+   </div>)}
+  </div>
+ </div>;
 }
