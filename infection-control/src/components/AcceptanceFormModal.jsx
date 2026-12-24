@@ -5,6 +5,7 @@ import { useAuth } from "../lib/auth.jsx";
 import { useLanguage } from "../lib/i18n.jsx";
 import rabiaLogo from "../assets/rabia-logo.jpg";
 import PrintPortal from "./PrintPortal";
+import HistoricalPaperForms from "./HistoricalPaperForms.jsx";
 import DateInput from "./DateInput.jsx";
 
 const ACCEPTANCE_BUCKET = "employee-health-attachments";
@@ -148,11 +149,7 @@ export default function AcceptanceFormModal({ emp, item, batchNo: initialBatchNo
         </div>
 
         <div className="flex-1 overflow-y-auto px-5 py-4">
-          {!loadingHistory && history.length > 0 && (
-            <div className="mb-4">
-              <p className="mb-1 text-xs font-bold text-slate-600">{t("Past acceptances")}</p>
-              <div className="flex flex-col gap-1">
-                {history.map((row) => (
+          <HistoricalPaperForms key={emp.id} emp={emp} kind="vaccination" history={history} loadingHistory={loadingHistory} historyTitle={t("Past acceptances")} renderElectronicRow={(row) => (
                   <div key={row.id} className="flex items-center justify-between gap-2 rounded-lg border border-slate-200 px-3 py-1.5 text-xs">
                     <span className="text-slate-600">
                       {row.date_given || row.created_at?.slice(0, 10)} — {t(row.item)}{row.batch_no ? ` (${row.batch_no})` : ""}
@@ -166,10 +163,7 @@ export default function AcceptanceFormModal({ emp, item, batchNo: initialBatchNo
                       </button>
                     </div>
                   </div>
-                ))}
-              </div>
-            </div>
-          )}
+                )} />
 
           <p className="mb-2 text-xs font-bold text-slate-600">{t("New acceptance")}</p>
           <div className="grid grid-cols-2 gap-3">
