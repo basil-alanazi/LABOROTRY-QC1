@@ -17,6 +17,7 @@ import { hideBundleStamps, stampBundleWrite } from "./bundleStamp.js";
 import { handleIcTest } from "./ictest.js";
 import { readYaminSsiDashboard } from "./yaminSsiDashboard.js";
 import { handleSsiFollowUpEvidence } from "./ssiFollowUpEvidence.js";
+import {handleEmployeePaperForms} from "./employeePaperForms.js";
 
 const JSON_HEADERS = { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" };
 
@@ -576,6 +577,7 @@ export default {
       if (pathname === "/api/reports/yamin-ssi" && request.method === "GET") {
         return json({ data: await readYaminSsiDashboard(env.DB, session, url.searchParams.get("year")), error: null });
       }
+      if (pathname.startsWith("/api/employee-paper-forms/")) return await handleEmployeePaperForms(request, env, session, url);
       if (pathname.startsWith("/api/ssi-follow-up-evidence/")) return await handleSsiFollowUpEvidence(request, env, session, url);
       if (pathname === "/api/db" && request.method === "POST") {
         const res = await handleDb(request, env, session);
