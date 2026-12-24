@@ -203,12 +203,7 @@ export default function RefusalFormModal({ emp, vaccineItems, onClose, flash, on
         </div>
 
         <div className="flex-1 overflow-y-auto px-5 py-4">
-          <HistoricalPaperForms emp={emp} kind="ppd-refusal" />
-          {!loadingHistory && history.length > 0 && (
-            <div className="mb-4">
-              <p className="mb-1 text-xs font-bold text-slate-600">{t("Past refusals")}</p>
-              <div className="flex flex-col gap-1">
-                {history.map((row) => (
+          <HistoricalPaperForms key={emp.id} emp={emp} kind="ppd-refusal" history={history} loadingHistory={loadingHistory} historyTitle={t("Past refusals")} renderElectronicRow={(row) => (
                   <div key={row.id} className="flex items-center justify-between gap-2 rounded-lg border border-slate-200 px-3 py-1.5 text-xs">
                     <span className="text-slate-600">
                       {row.created_at?.slice(0, 10)} — {(row.items ?? []).join(", ")}
@@ -222,10 +217,7 @@ export default function RefusalFormModal({ emp, vaccineItems, onClose, flash, on
                       </button>
                     </div>
                   </div>
-                ))}
-              </div>
-            </div>
-          )}
+                )} />
 
           <p className="mb-2 text-xs font-bold text-slate-600">{t("Report a new refusal")}</p>
           <p className="mb-2 text-xs text-slate-500">{t("Select everything the employee is refusing right now")}</p>
