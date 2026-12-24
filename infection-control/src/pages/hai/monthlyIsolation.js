@@ -37,3 +37,18 @@ export function capacityMetrics({episodes,occupied,available}) {
   const e=num(episodes),o=num(occupied),a=num(available);
   return {episodes:e,occupied:o,available:a,occupancy:o!==null&&a>0 ? o/a*100:null,invalid:o!==null&&a!==null&&o>a};
 }
+
+export function aggregateByDepartment(rows) {
+  const map = new Map();
+  for (const row of rows) {
+    const name = String(row.department || "").trim().replace(/\s+/g, " ");
+    const key = name.toLocaleLowerCase("en-US");
+    if (!map.has(key)) map.set(key, {key, name: name || "Unspecified", suspected:0, confirmed:0, other:0, total:0, diseases:[]});
+    const group = map.get(key);
+    const status = String(row.status || "").toLowerCase();
+    group[status === "suspected" || status === "confirmed" ? status : "other"]++;
+    group.total++;
+    group.diseases.push(row);
+  }
+  return [...map.values()].map(group => ({...group,diseases:aggregateMonthlyCases(group.diseases)})).sort((a,b)=>Number(!a.key)-Number(!b.key)||b.total-a.total||a.name.localeCompare(b.name));
+}

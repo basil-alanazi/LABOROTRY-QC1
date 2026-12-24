@@ -25,6 +25,7 @@ const todayStr = () => new Date().toISOString().slice(0, 10);
 const emptyForm = {
   patient_name: "",
   rh_no: "",
+  department: "",
   status: "suspected",
   disease_type_id: "",
   disease_other: "",
@@ -33,13 +34,14 @@ const emptyForm = {
   attachment2_not_required: false,
 };
 
-const REPORT_HEADERS = ["Date", "Patient Name", "RH No", "Status", "Disease", "Reported To Health Authority", "Attachment Status", "IPC Note", "Recorded By"];
+const REPORT_HEADERS = ["Date", "Patient Name", "RH No", "Department", "Status", "Disease", "Reported To Health Authority", "Attachment Status", "IPC Note", "Recorded By"];
 
 function toReportRow(c) {
   return [
     c.date,
     c.patient_name,
     c.rh_no,
+    c.department || "Unspecified",
     c.status,
     c.disease_name === "Other" ? c.disease_other : c.disease_name,
     c.reported_at || "",
@@ -118,6 +120,7 @@ export default function CommunicableCases() {
       date: todayStr(),
       patient_name: name,
       rh_no: form.rh_no,
+      department: form.department.trim() || null,
       status: form.status,
       disease_type_id: diseaseType?.id ?? null,
       disease_name: diseaseType?.name ?? "",
@@ -141,6 +144,13 @@ export default function CommunicableCases() {
       setAttachment2(null);
       loadAll();
     }
+  }
+
+  async function saveDepartment(c, department) {
+    const { error } = await supabase.from("communicable_cases").update({ department: department.trim() || null, edited_by: session?.username, edited_at: new Date().toISOString() }).eq("id", c.id).eq("deleted", false);
+    if (error) { flash({ type: "error", text: "Could not save department: " + error.message }); return false; }
+    await loadAll();
+    return true;
   }
 
   async function toggleNotRequired(c) {
@@ -222,6 +232,9 @@ export default function CommunicableCases() {
           <Field label={t("RH No")}>
             <input className="input" value={form.rh_no} onChange={(e) => setForm({ ...form, rh_no: e.target.value })} />
           </Field>
+          <Field label={t("Department")}>
+            <DepartmentInput value={form.department} onChange={(department) => setForm({ ...form, department })} listId="new-case-departments" />
+          </Field>
           <Field label={t("Status")}>
             <select className="input" value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value })}>
               <option value="suspected">{t("Suspected")}</option>
@@ -286,13 +299,14 @@ export default function CommunicableCases() {
         </button>
       </form>
 
-      <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+      <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm">
         <table className="w-full text-sm">
           <thead className="bg-slate-50 text-left text-xs text-slate-500">
             <tr>
               <th className="px-4 py-2 font-medium">{t("Date")}</th>
               <th className="px-4 py-2 font-medium">{t("Patient")}</th>
               <th className="px-4 py-2 font-medium">{t("RH No")}</th>
+              <th className="px-4 py-2 font-medium">{t("Department")}</th>
               <th className="px-4 py-2 font-medium">{t("Status")}</th>
               <th className="px-4 py-2 font-medium">{t("Disease")}</th>
               <th className="px-4 py-2 font-medium">{t("Attachments")}</th>
@@ -309,6 +323,7 @@ export default function CommunicableCases() {
                 onDelete={() => removeCase(c)}
                 onToggleNotRequired={() => toggleNotRequired(c)}
                 onUpload={(slot, file) => uploadMissing(c, slot, file)}
+                onSaveDepartment={(department) => saveDepartment(c, department)}
               />
             ))}
           </tbody>
@@ -320,7 +335,7 @@ export default function CommunicableCases() {
   );
 }
 
-function CaseRow({ c, expanded, onToggle, onDelete, onToggleNotRequired, onUpload }) {
+function CaseRow({ c, expanded, onToggle, onDelete, onToggleNotRequired, onUpload, onSaveDepartment }) {
   const { t } = useLanguage();
   const complete = isComplete(c);
   return (
@@ -329,6 +344,7 @@ function CaseRow({ c, expanded, onToggle, onDelete, onToggleNotRequired, onUploa
         <td className="px-4 py-2">{fmtDate(c.date)}</td>
         <td className="px-4 py-2">{c.patient_name}</td>
         <td className="px-4 py-2">{c.rh_no}</td>
+        <td className="px-4 py-2">{c.department || "—"}</td>
         <td className="px-4 py-2">
           <span
             className={`rounded-full px-2 py-0.5 text-xs font-medium ${
@@ -361,7 +377,8 @@ function CaseRow({ c, expanded, onToggle, onDelete, onToggleNotRequired, onUploa
       </tr>
       {expanded && (
         <tr className="border-t border-slate-100 bg-slate-50/60">
-          <td colSpan={7} className="px-4 py-4">
+          <td colSpan={8} className="px-4 py-4">
+            <DepartmentEditor key={`${c.id}:${c.department || ""}`} department={c.department} onSave={onSaveDepartment} listId={`case-dept-${c.id}`} />
             <div className="mb-3 grid grid-cols-2 gap-2 text-xs text-slate-500 sm:grid-cols-3">
               <div>{t("Reported to health authority: ")}{fmtDate(c.reported_at) || "—"}</div>
               <div>{t("Recorded by: ")}{c.done_by || "—"}</div>
@@ -424,4 +441,20 @@ function Field({ label, children }) {
       {children}
     </label>
   );
+}
+
+const REPORTING_DEPARTMENTS = ["ICU", "NICU", "PICU", "Emergency Room", "OPD", "Male Ward", "Female Ward", "Pediatric Ward", "Labor & Delivery", "Operating Room", "OB/GYN", "Laboratory", "Dialysis"];
+function DepartmentInput({ value, onChange, listId }) {
+  return <><input className="input" list={listId} value={value} maxLength={100} onChange={e => onChange(e.target.value)} placeholder="Select or enter department" /><datalist id={listId}>{REPORTING_DEPARTMENTS.map(d => <option key={d} value={d} />)}</datalist></>;
+}
+function DepartmentEditor({ department, onSave, listId }) {
+  const { t } = useLanguage();
+  const [value, setValue] = useState(department || "");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(false);
+  async function save() {
+    setBusy(true); setError(false);
+    try { if (!(await onSave(value))) setError(true); } catch { setError(true); } finally { setBusy(false); }
+  }
+  return <div className="mb-3 flex flex-wrap items-end gap-2"><Field label={t("Department")}><DepartmentInput value={value} onChange={setValue} listId={listId} /></Field><button type="button" disabled={busy || value.trim() === (department || "")} onClick={save} className="rounded-lg bg-teal-600 px-3 py-2 text-sm text-white disabled:opacity-50">{t("Save")}</button>{error && <span role="alert" className="text-xs text-red-600">Could not save department.</span>}</div>;
 }
