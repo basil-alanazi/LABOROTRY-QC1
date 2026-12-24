@@ -1,0 +1,12 @@
+import {test} from "node:test";import assert from "node:assert/strict";
+import {handleEmployeePaperForms as run} from "../cloudflare/worker/employeePaperForms.js";
+const id="11111111-1111-4111-8111-111111111111",other="22222222-2222-4222-8222-222222222222",date="2025-10-23",file="p01-"+ "a".repeat(64)+".pdf",kind="ppd-refusal";
+const prefix="_private_employee_paper_forms/";
+const payload=new TextEncoder().encode("%PDF-1.7 synthetic");
+const owner={role:"owner"},ic={role:"ic"};
+function env(){const files=new Map([[prefix+id+"/"+kind+"/"+date+"/"+file,{key:prefix+id+"/"+kind+"/"+date+"/"+file,size:payload.length,body:payload,uploaded:new Date("2026-12-24")}]]);let accesses=0;return {get accesses(){return accesses;},DB:{prepare(){return {bind(emp){return {first:async()=>{accesses++;return [id,other].includes(emp)?{id:emp}:null;}};}};}},FILES:{async list({prefix}){accesses++;return {objects:[...files.values()].filter(o=>o.key.startsWith(prefix)),truncated:false}},async get(k){accesses++;return files.get(k)}}};}
+function req(e,who,path,method="GET"){const url=new URL("https://example.invalid/api/employee-paper-forms/"+path);return run(new Request(url,{method}),e,who,url);}
+test("unauthorized users cannot enumerate or download",async()=>{const e=env();for(const role of [null,{role:"doctor",empHealth:true},{role:"staff",empHealth:true},{role:"owner",mustChangePassword:true}]){await assert.rejects(req(e,role,id+"/"+kind));await assert.rejects(req(e,role,id+"/"+kind+"/"+date+"/"+file));}assert.equal(e.accesses,0);});
+test("list scopes to employee, category; date distinct from import date",async()=>{const e=env();const a=(await(await req(e,owner,id+"/"+kind)).json()).data;assert.equal(a.length,1);assert.equal(a[0].date,date);assert.equal(a[0].imported.slice(0,10),"2026-12-24");assert.equal((await(await req(e,ic,other+"/"+kind)).json()).data.length,0);assert.equal((await(await req(e,ic,id+"/vaccination")).json()).data.length,0);});
+test("signed PDF download requires exact employee/date and no-store",async()=>{const e=env();await assert.rejects(req(e,ic,other+"/"+kind+"/"+date+"/"+file));const a=await req(e,ic,id+"/"+kind+"/"+date+"/"+file);assert.match(a.headers.get("content-disposition"),/^attachment/);assert.match(a.headers.get("cache-control"),/no-store/);assert.deepEqual(new Uint8Array(await a.arrayBuffer()),payload);});
+test("read only, no status, stock or signature writes",async()=>{const e=env();assert.equal((await req(e,owner,id+"/"+kind,"POST")).status,405);assert.equal(e.accesses,0);});
