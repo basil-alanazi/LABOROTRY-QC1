@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import EmployeeExposures from "./EmployeeExposures.jsx";
+import EmployeeHealthArchive from "./EmployeeHealthArchive.jsx";
 import { useSearchParams } from "react-router-dom";
 import { AlertTriangle, Camera, Check, CheckCircle2, ClipboardList, FileSignature, FileSpreadsheet, FileText, Paperclip, Pencil, Plus, Printer, QrCode, Save, Trash2, Upload, UserPlus } from "lucide-react";
 import QRCode from "qrcode";
@@ -30,6 +31,7 @@ const TABS = [
   { key: "doctor-review", label: "Doctor Review" },
   { key: "records", label: "All Records" },
   { key: "employees", label: "Employees" },
+  { key: "scan-archive", label: "Scanned Records" },
 ];
 
 const EMP_HEALTH_ATTACHMENTS_BUCKET = "employee-health-attachments";
@@ -1592,7 +1594,7 @@ export default function EmployeeHealth() {
       </div>
 
       <div className="tab-bar flex rounded-lg border border-slate-200 p-0.5 text-xs w-fit">
-        {TABS.filter((tabDef) => canEdit || tabDef.key !== "employees").map((tabDef) => (
+        {TABS.filter((tabDef) => canEdit || !["employees", "scan-archive"].includes(tabDef.key)).map((tabDef) => (
           <button key={tabDef.key} onClick={() => setTab(tabDef.key)} className={`rounded-md px-3 py-1 font-medium ${tab === tabDef.key ? "bg-teal-600 text-white" : "text-slate-500"}`}>
             {t(tabDef.label)}
           </button>
@@ -1604,6 +1606,7 @@ export default function EmployeeHealth() {
       )}
 
       {tab === "exposures" && <EmployeeExposures employees={employees} />}
+      {tab === "scan-archive" && canEdit && <EmployeeHealthArchive />}
 
       {tab === "compliance" && (
         <div className="flex flex-col gap-4">
