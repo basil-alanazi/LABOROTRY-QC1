@@ -1830,9 +1830,4 @@ export const ar = {
   "Imported": "انرفعت",
   "Not a new electronic consent.": "مو موافقة إلكترونية جديدة.",
   "Open original PDF": "فتح الأصل PDF",
-  "Hand hygiene · Rabia Hospital": "نظافة اليدين · مستشفى رابية",
-  "Clean hands save lives": "اليدين النظيفة تنقذ الأرواح",
-  "Move across the slide: like a 20–30 second hand rub, it clears the germs.": "مرّر على الشريحة: مثل فرك اليدين بالكحول 20–30 ثانية، تنظف الجراثيم.",
-  "Germs left": "الجراثيم الباقية",
-  "Before every patient: clean your hands — the first of the 5 moments.": "قبل كل مريض: نظّف يدينك — أول اللحظات الخمس.",
 };
