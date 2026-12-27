@@ -388,7 +388,7 @@ export default function EmployeeProfile() {
               <div key={r.id} className="rounded-lg border border-slate-100 px-3 py-2 text-sm">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="font-medium text-slate-700">
-                    {r.created_at?.slice(0, 10)} — {(r.items ?? []).map((i) => t(i)).join(", ")}
+                    {fmtDate(r.refusal_date || r.created_at?.slice(0, 10))} — {(r.items ?? []).map((i) => t(i)).join(", ")}
                   </span>
                   {r.signature_path && (
                     <a href={attachmentUrl(r.signature_path)} target="_blank" rel="noreferrer" className="text-xs font-medium text-teal-700 hover:underline">

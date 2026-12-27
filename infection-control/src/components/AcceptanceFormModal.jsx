@@ -7,6 +7,7 @@ import rabiaLogo from "../assets/rabia-logo.jpg";
 import PrintPortal from "./PrintPortal";
 import HistoricalPaperForms from "./HistoricalPaperForms.jsx";
 import DateInput from "./DateInput.jsx";
+import { fmtDate } from "../lib/dates";
 
 const ACCEPTANCE_BUCKET = "employee-health-attachments";
 const todayStr = () => new Date().toISOString().slice(0, 10);
@@ -152,7 +153,7 @@ export default function AcceptanceFormModal({ emp, item, batchNo: initialBatchNo
           <HistoricalPaperForms key={emp.id} emp={emp} kind="vaccination" history={history} loadingHistory={loadingHistory} historyTitle={t("Past acceptances")} renderElectronicRow={(row) => (
                   <div key={row.id} className="flex items-center justify-between gap-2 rounded-lg border border-slate-200 px-3 py-1.5 text-xs">
                     <span className="text-slate-600">
-                      {row.date_given || row.created_at?.slice(0, 10)} — {t(row.item)}{row.batch_no ? ` (${row.batch_no})` : ""}
+                      {fmtDate(row.date_given || row.created_at?.slice(0, 10))} — {t(row.item)}{row.batch_no ? ` (${row.batch_no})` : ""}
                     </span>
                     <div className="flex shrink-0 items-center gap-1">
                       <button onClick={() => setPrinting(row)} className="rounded p-1 text-slate-400 hover:bg-slate-50 hover:text-teal-600">
@@ -173,7 +174,7 @@ export default function AcceptanceFormModal({ emp, item, batchNo: initialBatchNo
             </label>
             <label className="flex flex-col gap-1 text-xs text-slate-500">
               {t("Date")}
-              <DateInput className="input" value={dateGiven} onChange={(e) => setDateGiven(e.target.value)} />
+              <DateInput className="input" value={dateGiven} max={todayStr()} onChange={(e) => setDateGiven(e.target.value)} />
             </label>
           </div>
 
@@ -212,7 +213,7 @@ export default function AcceptanceFormModal({ emp, item, batchNo: initialBatchNo
       {printing &&
         (() => {
           const p = printing;
-          const date = p.date_given || p.created_at?.slice(0, 10) || todayStr();
+          const date = fmtDate(p.date_given || p.created_at?.slice(0, 10) || todayStr());
           const printBody = (
             <>
               <div className="flex flex-col items-center gap-1 border-b border-slate-300 pb-3 text-center">
