@@ -1,3 +1,4 @@
+import { overviewCache, invalidateOverview } from "./overviewCache.js";
 // Drop-in stand-in for the supabase-js client that talks to the Cloudflare
 // Worker (cloudflare/worker) instead of Supabase. It implements exactly the
 // parts of the supabase-js API this app uses, so pages don't change:
@@ -38,7 +39,7 @@ function authHeaders() {
 async function call(path, init = {}) {
   let res;
   try {
-    res = await fetch(path, { ...init, headers: { ...(init.headers || {}), ...authHeaders() } });
+    res = await fetch(path, { ...init, cache: "no-store", headers: { ...(init.headers || {}), ...authHeaders() } });
   } catch {
     return { data: null, error: { message: "Network error — check your connection", code: "NETWORK" } };
   }
@@ -150,11 +151,13 @@ class QueryBuilder {
     return this;
   }
   async _run() {
-    return call("/api/db", {
+    const result = await call("/api/db", {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify(this.q),
     });
+    if (this.q.op !== "select" && !result.error) invalidateOverview();
+    return result;
   }
   then(resolve, reject) {
     return this._run().then(resolve, reject);
@@ -238,11 +241,12 @@ export function createCloudflareClient() {
           headers: { "content-type": "application/json" },
           body: JSON.stringify({ username, password }),
         });
-        if (res.data?.token) setToken(res.data.token);
+        if (res.data?.token) { setToken(res.data.token); invalidateOverview(); }
         return res;
       },
       logout() {
         setToken(null);
+        invalidateOverview();
         fetch("/api/auth/logout", { method: "POST", keepalive: true }).catch(() => {});
       },
       // IC knowledge test (runs on the server; see cloudflare/worker/ictest.js)
@@ -253,6 +257,7 @@ export function createCloudflareClient() {
           body: JSON.stringify(body || {}),
         });
       },
+      overview: (sessionKey, force = false) => overviewCache.load(sessionKey, () => call("/api/reports/overview"), { force }),
       yaminSsiDashboard: (year, signal) => call(`/api/reports/yamin-ssi?year=${encodeURIComponent(year)}`, { signal }),
       ssiFollowUpEvidence: {
         list: (caseId, visit) => call(evidenceUrl(caseId, visit)),

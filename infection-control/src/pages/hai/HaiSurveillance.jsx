@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import PrintRecordButton from "../../components/PrintRecord.jsx";
 import LabReportsChip from "../../components/hai/LabReportsChip.jsx";
 import FollowUpEvidence from "../../components/hai/FollowUpEvidence.jsx";
@@ -242,7 +243,8 @@ export default function HaiSurveillance() {
   const SCOPE_TO_UNIT = { adult_icu: "adult_icu", adult_icu_vae: "adult_icu", pediatric_icu: "pediatric_icu", pediatric_icu_vae: "pediatric_icu" };
   const allowedTabs = scopeTokens ? [...new Set(scopeTokens.flatMap((t) => SCOPE_TO_TABS[t] ?? []))] : null;
   const icuUnitsAllowed = scopeTokens ? scopeTokens.map((t) => SCOPE_TO_UNIT[t]).filter(Boolean) : null;
-  const [tab, setTab] = useState(() => allowedTabs?.[0] ?? "icu");
+  const [searchParams] = useSearchParams();
+  const [tab, setTab] = useState(() => { const requested = searchParams.get("tab"); return (allowedTabs ?? TABS.map(t=>t.key)).includes(requested) ? requested : (allowedTabs?.[0] ?? "icu"); });
   // "Add Patient"/"Add Case" inserts a blank row right away so it's editable
   // immediately. Tracks which rows are still that blank, unconfirmed state
   // (not yet named) so leaving the Name cell without typing anything deletes
@@ -322,7 +324,7 @@ export default function HaiSurveillance() {
   const [vaeRows, setVaeRows] = useState([]);
   const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState(null);
-  const [statusFilter, setStatusFilter] = useState("admitted");
+  const [statusFilter, setStatusFilter] = useState(() => ["admitted","discharged","all"].includes(searchParams.get("status")) ? searchParams.get("status") : "admitted");
   const [mrnSearch, setMrnSearch] = useState("");
   const [ssiCases, setSsiCases] = useState([]);
   const [ssiView, setSsiView] = useState("all"); // "all" | "doctor"

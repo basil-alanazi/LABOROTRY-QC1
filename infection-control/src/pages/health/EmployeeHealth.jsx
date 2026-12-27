@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import EmployeeExposures from "./EmployeeExposures.jsx";
 import { useSearchParams } from "react-router-dom";
 import { AlertTriangle, Camera, Check, CheckCircle2, ClipboardList, FileSignature, FileSpreadsheet, FileText, Paperclip, Pencil, Plus, Printer, QrCode, Save, Trash2, Upload, UserPlus } from "lucide-react";
@@ -8,6 +8,7 @@ import { useAuth } from "../../lib/auth.jsx";
 import { useLanguage } from "../../lib/i18n.jsx";
 import { downloadExcel } from "../../lib/exportExcel";
 import { downloadPdf } from "../../lib/exportPdf";
+import { bloodFileMatches, pageSlice } from "../../lib/overviewMetrics.js";
 import { fetchAllRows } from "../../lib/fetchAll";
 import AttachmentMarkupModal from "../../components/AttachmentMarkupModal";
 import RefusalFormModal from "../../components/RefusalFormModal";
@@ -19,7 +20,7 @@ import PrintPpdPeriod from "../../components/health/PrintPpdPeriod.jsx";
 import CellDropdown from "../../components/CellDropdown";
 import rabiaLogo from "../../assets/rabia-logo.jpg";
 import { fmtDate } from "../../lib/dates";
-import BarcodeScannerModal from "../../components/BarcodeScannerModal";
+const BarcodeScannerModal = lazy(() => import("../../components/BarcodeScannerModal.jsx"));
 import { findLot, looksLikeLotCode, takeOneDose } from "../../lib/vaccineLots";
 import DateInput from "../../components/DateInput.jsx";
 
@@ -115,6 +116,9 @@ export default function EmployeeHealth() {
   const [clinicPpdFilter, setClinicPpdFilter] = useState("");
   // Vaccination file uploaded to the employee's file on this site (doc_type "vaccination").
   const [clinicVaccineFileFilter, setClinicVaccineFileFilter] = useState("");
+  const [clinicBloodFileFilter, setClinicBloodFileFilter] = useState(() => ["missing","uploaded"].includes(searchParams.get("blood")) ? searchParams.get("blood") : "");
+  const [clinicPage, setClinicPage] = useState(1);
+  const [clinicPageSize, setClinicPageSize] = useState(25);
   const [doctorReviewSearch, setDoctorReviewSearch] = useState("");
   const [onlyMissingAttachments, setOnlyMissingAttachments] = useState(false);
   const [clinicVaccineFilter, setClinicVaccineFilter] = useState("");
@@ -197,6 +201,20 @@ export default function EmployeeHealth() {
     setTimeout(() => setMessage(null), 3000);
   }
 
+  // Index the current authorised snapshot once, not for each table cell.
+  const statusByEmployee = useMemo(() => new Map(statuses.map(s => [s.employee_id,s])), [statuses]);
+  const recordsByPair = useMemo(() => {
+    const index = new Map();
+    for (const r of records) { const key = r.employee_id + "|" + r.item_type_id; if (!index.has(key)) index.set(key, []); index.get(key).push(r); }
+    for (const list of index.values()) list.sort((a,b)=>a.dose_number-b.dose_number);
+    return index;
+  }, [records]);
+  const requestsByEmployee = useMemo(() => {
+    const index = new Map();
+    for (const r of requests) { if (!index.has(r.employee_id)) index.set(r.employee_id, []); index.get(r.employee_id).push(r); }
+    return index;
+  }, [requests]);
+  useEffect(() => { setClinicPage(1); }, [clinicGroup,clinicDeptFilter,clinicSearch,clinicPpdFilter,clinicVaccineFileFilter,clinicBloodFileFilter,clinicVaccineFilter,clinicVaccineDoseFilter,clinicPageSize]);
   const activeEmployees = useMemo(() => employees.filter((e) => e.active), [employees]);
   const activeItemTypes = useMemo(() => itemTypes.filter((t) => t.active), [itemTypes]);
   const regularEmployees = useMemo(() => activeEmployees.filter((e) => !e.is_kitchen_staff), [activeEmployees]);
@@ -208,7 +226,7 @@ export default function EmployeeHealth() {
   // PPD filter: taken (any / 1st / 2nd), not taken (at all / 2nd still
   // missing), refused (any / 1st / 2nd).
   function ppdFilterMatch(emp, f) {
-    const st = statuses.find((x) => x.employee_id === emp.id) || {};
+    const st = statusByEmployee.get(emp.id) || {};
     const status = st.ppd_status || "";
     const refused = status.startsWith("refused");
     switch (f) {
@@ -230,6 +248,7 @@ export default function EmployeeHealth() {
     return list.filter((e) => {
       if (clinicDeptFilter && e.department !== clinicDeptFilter) return false;
       if (clinicPpdFilter && !ppdFilterMatch(e, clinicPpdFilter)) return false;
+      if (!bloodFileMatches(e, clinicBloodFileFilter)) return false;
       if (clinicVaccineFileFilter) {
         // Most vaccination files were uploaded as "Other" with a label like
         // "All Vaccination", so the label / file name counts too.
@@ -241,10 +260,10 @@ export default function EmployeeHealth() {
       if (vaccineItem) {
         // Only employees actually required for this vaccine count — someone
         // who was never requested for it is "Not Required", not "Missing".
-        const isRequired = requests.some((r) => r.employee_id === e.id && r.item_type_id === vaccineItem.id);
+        const isRequired = (requestsByEmployee.get(e.id) ?? []).some((r) => r.item_type_id === vaccineItem.id);
         if (!isRequired) return false;
         if (doseNum) {
-          const hasDose = records.some((r) => r.employee_id === e.id && r.item_type_id === vaccineItem.id && r.dose_number === doseNum);
+          const hasDose = (recordsByPair.get(e.id + "|" + vaccineItem.id) ?? []).some((r) => r.dose_number === doseNum);
           if (hasDose) return false;
         } else if (doseState(e.id, vaccineItem).complete) {
           return false;
@@ -263,19 +282,17 @@ export default function EmployeeHealth() {
   }
   const visibleRegularEmployees = useMemo(
     () => applyClinicFilters(regularEmployees),
-    [regularEmployees, clinicDeptFilter, clinicSearch, clinicPpdFilter, clinicVaccineFileFilter, clinicVaccineFilter, clinicVaccineDoseFilter, statuses, records, requests, activeItemTypes]
+    [regularEmployees, clinicDeptFilter, clinicSearch, clinicPpdFilter, clinicVaccineFileFilter, clinicBloodFileFilter, clinicVaccineFilter, clinicVaccineDoseFilter, statuses, records, requests, activeItemTypes]
   );
   const visibleKitchenEmployees = useMemo(
     () => applyClinicFilters(kitchenEmployees),
-    [kitchenEmployees, clinicDeptFilter, clinicSearch, clinicPpdFilter, clinicVaccineFileFilter, clinicVaccineFilter, clinicVaccineDoseFilter, statuses, records, requests, activeItemTypes]
+    [kitchenEmployees, clinicDeptFilter, clinicSearch, clinicPpdFilter, clinicVaccineFileFilter, clinicBloodFileFilter, clinicVaccineFilter, clinicVaccineDoseFilter, statuses, records, requests, activeItemTypes]
   );
   const regularVaccines = useMemo(() => activeItemTypes.filter((t) => !t.kitchen_only), [activeItemTypes]);
   const kitchenVaccines = activeItemTypes; // kitchen staff get every normal vaccine plus the kitchen-only ones
 
   function doseState(empId, item) {
-    const recs = records
-      .filter((r) => r.employee_id === empId && r.item_type_id === item.id)
-      .sort((a, b) => a.dose_number - b.dose_number);
+    const recs = recordsByPair.get(empId + "|" + item.id) ?? [];
     const schedule = item.dose_schedule?.length ? item.dose_schedule : [0];
     const dose1 = recs.find((r) => r.dose_number === 1);
     const highestGiven = recs.length ? Math.max(...recs.map((r) => r.dose_number)) : 0;
@@ -300,7 +317,7 @@ export default function EmployeeHealth() {
   // yellow = pending but not yet due, green = fully up to date.
   function employeeStatus(emp) {
     const today = todayStr();
-    const st = statuses.find((x) => x.employee_id === emp.id);
+    const st = statusByEmployee.get(emp.id);
     const issues = [];
 
     if (!st || st.investigation_status !== "review_done") {
@@ -318,7 +335,7 @@ export default function EmployeeHealth() {
         issues.push({ label: "Stool & Urine Test", severity: "red", detail: `Overdue since ${fmtDate(st.stool_urine_next_due_date)}` });
       }
     }
-    const empRequests = requests.filter((r) => r.employee_id === emp.id);
+    const empRequests = (requestsByEmployee.get(emp.id) ?? []);
     const visibleVaccines = activeItemTypes.filter((t) => !t.kitchen_only || emp.is_kitchen_staff);
     for (const item of visibleVaccines) {
       const reqRow = empRequests.find((r) => r.item_type_id === item.id);
@@ -343,7 +360,7 @@ export default function EmployeeHealth() {
     const rows = [];
     for (const emp of activeEmployees) {
       if (filterDept && emp.department !== filterDept) continue;
-      const empRequests = requests.filter((r) => r.employee_id === emp.id);
+      const empRequests = (requestsByEmployee.get(emp.id) ?? []);
       for (const item of activeItemTypes) {
         if (item.kitchen_only && !emp.is_kitchen_staff) continue;
         const reqRow = empRequests.find((r) => r.item_type_id === item.id);
@@ -355,7 +372,7 @@ export default function EmployeeHealth() {
         if (status === "upcoming") continue;
         rows.push({ employee: emp, label: `${item.name} — Dose ${state.nextDoseNumber}${state.renewalDue ? " (renewal)" : ""}`, dueDate, status });
       }
-      const s = statuses.find((x) => x.employee_id === emp.id);
+      const s = statusByEmployee.get(emp.id);
       if (!s?.ppd_status) rows.push({ employee: emp, label: "PPD", dueDate: null, status: "missing" });
       else if (s.ppd_next_due_date && s.ppd_next_due_date < today) rows.push({ employee: emp, label: "PPD", dueDate: s.ppd_next_due_date, status: "overdue" });
       if (emp.is_kitchen_staff) {
@@ -449,7 +466,7 @@ export default function EmployeeHealth() {
   // so a select's onChange can update + persist a field in one step.
   async function saveStatus(emp, patch) {
     const merged = { ...statusFor(emp.id), ...patch };
-    const existingStatus = statuses.find((s) => s.employee_id === emp.id);
+    const existingStatus = statusByEmployee.get(emp.id);
     setStatusDrafts((prev) => ({ ...prev, [emp.id]: merged }));
     await supabase.from("employee_clinic_status").upsert(
       {
@@ -518,7 +535,7 @@ export default function EmployeeHealth() {
   }
 
   function vaccineBadgeInfo(emp, item) {
-    const reqRow = requests.find((r) => r.employee_id === emp.id && r.item_type_id === item.id);
+    const reqRow = (requestsByEmployee.get(emp.id) ?? []).find((r) => r.item_type_id === item.id);
     if (!reqRow) return { text: "—", cls: "text-slate-400" };
     if (reqRow.refused) return { text: t("Refused"), cls: "bg-amber-50 text-amber-700" };
     const state = doseState(emp.id, item);
@@ -548,7 +565,7 @@ export default function EmployeeHealth() {
   async function saveDoseCell(emp, item, doseNum, override = {}) {
     const dateVal = override.date ?? getDoseField(emp.id, item.id, doseNum, "date");
     const batchVal = override.batch ?? getDoseField(emp.id, item.id, doseNum, "batch");
-    const existing = records.find((r) => r.employee_id === emp.id && r.item_type_id === item.id && r.dose_number === doseNum);
+    const existing = (recordsByPair.get(emp.id + "|" + item.id) ?? []).find((r) => r.dose_number === doseNum);
     if (!dateVal) {
       if (existing) await supabase.from("employee_health_records").delete().eq("id", existing.id);
       else return;
@@ -606,7 +623,7 @@ export default function EmployeeHealth() {
           return;
         }
       }
-      const existing = records.find((r) => r.employee_id === emp.id && r.item_type_id === item.id && r.dose_number === doseNum);
+      const existing = (recordsByPair.get(emp.id + "|" + item.id) ?? []).find((r) => r.dose_number === doseNum);
       if (existing?.batch_no && existing.batch_no.trim() === lot.batch_no.trim()) {
         if (!confirm(`Dose ${doseNum} is already recorded with batch ${lot.batch_no}. Take another dose from stock?`)) {
           setDoseField(emp.id, item.id, doseNum, "batch", lot.batch_no);
@@ -669,7 +686,7 @@ export default function EmployeeHealth() {
     saveStatus(emp, { investigation_attachments: current.filter((_, i) => i !== index) });
   }
   function neededVaccines(emp) {
-    const empRequests = requests.filter((r) => r.employee_id === emp.id);
+    const empRequests = (requestsByEmployee.get(emp.id) ?? []);
     const visible = activeItemTypes.filter((ty) => !ty.kitchen_only || emp.is_kitchen_staff);
     const out = [];
     for (const item of visible) {
@@ -946,7 +963,7 @@ export default function EmployeeHealth() {
     return [...CLINIC_BASE_HEADERS, ...CLINIC_INVEST_HEADERS, ...(kitchenMode ? CLINIC_STOOL_HEADERS : []), "ICN Remarks", ...vaccineHeaders];
   }
   function buildGridRow(emp, idx, vaccines, kitchenMode) {
-    const s = statuses.find((x) => x.employee_id === emp.id);
+    const s = statusByEmployee.get(emp.id);
     const base = [idx, emp.name, emp.employee_no, emp.file_no, emp.iqama_no, emp.date_of_birth || "", emp.phone, emp.department, emp.job_title];
     const invest = [
       INVESTIGATION_STATUSES.find((o) => o.value === s?.investigation_status)?.label || "",
@@ -961,7 +978,7 @@ export default function EmployeeHealth() {
     for (const { item, doses } of vaccineSlots(vaccines)) {
       vals.push(requests.some((r) => r.employee_id === emp.id && r.item_type_id === item.id) ? "Yes" : "");
       for (const d of doses) {
-        const rec = records.find((r) => r.employee_id === emp.id && r.item_type_id === item.id && r.dose_number === d);
+        const rec = (recordsByPair.get(emp.id + "|" + item.id) ?? []).find((r) => r.dose_number === d);
         vals.push(rec?.date_given || "");
         vals.push(rec?.batch_no || "");
       }
@@ -984,7 +1001,7 @@ export default function EmployeeHealth() {
     return [...CLINIC_BASE_HEADERS, ...investHeadersPdf, ...(kitchenMode ? stoolHeadersPdf : []), "Remarks"];
   }
   function buildCoreRow(emp, idx, kitchenMode) {
-    const s = statuses.find((x) => x.employee_id === emp.id);
+    const s = statusByEmployee.get(emp.id);
     const base = [idx, emp.name, emp.employee_no, emp.file_no, emp.iqama_no, emp.date_of_birth || "", emp.phone, emp.department, emp.job_title];
     const invest = [
       INVESTIGATION_STATUSES.find((o) => o.value === s?.investigation_status)?.label || "",
@@ -1005,7 +1022,7 @@ export default function EmployeeHealth() {
   function buildVaccineRow(emp, idx, item) {
     const row = [idx, emp.name, requests.some((r) => r.employee_id === emp.id && r.item_type_id === item.id) ? "Yes" : ""];
     for (const d of vaccineSlots([item])[0].doses) {
-      const rec = records.find((r) => r.employee_id === emp.id && r.item_type_id === item.id && r.dose_number === d);
+      const rec = (recordsByPair.get(emp.id + "|" + item.id) ?? []).find((r) => r.dose_number === d);
       row.push(rec?.date_given || "", rec?.batch_no || "");
     }
     return row;
@@ -1056,8 +1073,19 @@ export default function EmployeeHealth() {
 
   function renderClinicGrid(groupEmployees, vaccines, kitchenMode) {
     const slots = vaccineSlots(vaccines);
+    const pagination = pageSlice(groupEmployees, clinicPage, clinicPageSize);
     return (
-      <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm">
+      <div className="rounded-2xl border border-slate-200 bg-white shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 p-3 text-sm" aria-label={t("Employee Clinic")}>
+          <span role="status" className="font-medium text-slate-600">{t("Showing")} {pagination.total ? pagination.offset+1 : 0}–{pagination.offset+pagination.rows.length} {t("of")} {pagination.total}</span>
+          <div className="flex flex-wrap items-center gap-2">
+            <label className="flex items-center gap-2 text-xs">{t("Rows per page")} <select aria-label={t("Rows per page")} value={clinicPageSize} onChange={e=>setClinicPageSize(Number(e.target.value))} className="rounded-lg border border-slate-300 bg-white px-2 py-1"><option value={25}>25</option><option value={50}>50</option></select></label>
+            <button type="button" disabled={pagination.number===1} onClick={()=>setClinicPage(pagination.number-1)} className="rounded-lg border border-slate-300 px-3 py-1.5 disabled:opacity-40">{t("Previous")}</button>
+            <span className="text-xs" aria-live="polite">{pagination.number} / {pagination.pages}</span>
+            <button type="button" disabled={pagination.number===pagination.pages} onClick={()=>setClinicPage(pagination.number+1)} className="rounded-lg border border-slate-300 px-3 py-1.5 disabled:opacity-40">{t("Next")}</button>
+          </div>
+        </div>
+        <div className="overflow-x-auto">
         <table className="w-full min-w-max text-xs">
           <thead className="bg-slate-50 text-left text-slate-500">
             <tr>
@@ -1089,9 +1117,10 @@ export default function EmployeeHealth() {
             </tr>
           </thead>
           <tbody>
-            {groupEmployees.map((emp, idx) => {
+            {pagination.rows.map((emp, idx) => {
               const s = statusFor(emp.id);
               const rowEditing = !!editingRows[emp.id];
+              const severity = employeeStatus(emp).severity;
               return (
                 <tr key={emp.id} className="border-t border-slate-100 align-top">
                   <td className="sticky left-0 z-10 w-10 border-r border-slate-100 bg-white px-1 py-1 text-center">
@@ -1109,7 +1138,7 @@ export default function EmployeeHealth() {
                       )}
                     </div>
                   </td>
-                  <td className="sticky left-10 z-10 w-10 border-r border-slate-100 bg-white px-2 py-1">{idx + 1}</td>
+                  <td className="sticky left-10 z-10 w-10 border-r border-slate-100 bg-white px-2 py-1">{pagination.offset + idx + 1}</td>
                   <td className="sticky left-20 z-10 border-r border-slate-100 bg-white px-2 py-1">
                     <div className="flex items-center gap-1.5">
                       <button
@@ -1117,7 +1146,7 @@ export default function EmployeeHealth() {
                         title={t("View status summary")}
                         onClick={() => setStatusPopupEmployee(emp)}
                         className={`h-2.5 w-2.5 shrink-0 rounded-full ${
-                          employeeStatus(emp).severity === "red" ? "bg-red-500" : employeeStatus(emp).severity === "yellow" ? "bg-amber-400" : "bg-emerald-500"
+                          severity === "red" ? "bg-red-500" : severity === "yellow" ? "bg-amber-400" : "bg-emerald-500"
                         }`}
                       />
                       <input className="input-cell" value={emp.name} disabled={!rowEditing || !canEdit} onChange={(e) => updateEmployeeField(emp.id, { name: e.target.value })} onBlur={() => saveEmployee(emp)} />
@@ -1482,7 +1511,7 @@ export default function EmployeeHealth() {
                     const badge = vaccineBadgeInfo(emp, item);
                     const isOpen = vaccinePopup?.empId === emp.id && vaccinePopup?.itemId === item.id;
                     const requested = requests.some((r) => r.employee_id === emp.id && r.item_type_id === item.id);
-                    const reqRow = requests.find((r) => r.employee_id === emp.id && r.item_type_id === item.id);
+                    const reqRow = (requestsByEmployee.get(emp.id) ?? []).find((r) => r.item_type_id === item.id);
                     const doses = vaccineSlots([item])[0].doses;
                     const dropdownWidth = 288;
                     return (
@@ -1579,6 +1608,7 @@ export default function EmployeeHealth() {
             })}
           </tbody>
         </table>
+        </div>
         {!loading && groupEmployees.length === 0 && <p className="p-6 text-center text-sm text-slate-400">{t("No employees in this group yet.")}</p>}
       </div>
     );
@@ -1705,6 +1735,11 @@ export default function EmployeeHealth() {
                   <option value="refused_1st">{t("Refused (1st)")}</option>
                   <option value="refused_2nd">{t("Refused (2nd)")}</option>
                 </optgroup>
+              </select>
+              <select aria-label={t("Blood Test PDF: all")} className="input w-52" value={clinicBloodFileFilter} onChange={(e) => setClinicBloodFileFilter(e.target.value)}>
+                <option value="">{t("Blood Test PDF: all")}</option>
+                <option value="uploaded">{t("Blood Test PDF uploaded")}</option>
+                <option value="missing">{t("No Blood Test PDF")}</option>
               </select>
               <select className="input w-44" value={clinicVaccineFileFilter} onChange={(e) => setClinicVaccineFileFilter(e.target.value)}>
                 <option value="">{t("Vaccination file: all")}</option>
@@ -2412,6 +2447,7 @@ export default function EmployeeHealth() {
       )}
 
       {scanTarget && (
+        <Suspense fallback={<div role="status" className="fixed inset-0 z-50 grid place-items-center bg-black/30"><span className="rounded-lg bg-white p-4">{t("Loading...")}</span></div>}>
         <BarcodeScannerModal
           title={`${scanTarget.item.name} — D${scanTarget.doseNum} · ${scanTarget.emp.name}`}
           onClose={() => setScanTarget(null)}
@@ -2421,6 +2457,7 @@ export default function EmployeeHealth() {
             handleLotScan(target.emp, target.item, target.doseNum, code);
           }}
         />
+        </Suspense>
       )}
       {formsEmployee && (
         <PreEmploymentModal

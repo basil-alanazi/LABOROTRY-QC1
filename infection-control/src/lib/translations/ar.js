@@ -6,6 +6,16 @@
 // Filled in page by page — start with the shared layout/login screen and
 // the Employee Health + HAI Surveillance pages, more pages follow.
 export const ar = {
+  "Overview": "نظرة عامة",
+  "Dashboard": "لوحة القيادة",
+  "Blood Test PDF: all": "تحاليل الدم PDF: الكل",
+  "Blood Test PDF uploaded": "تقرير تحاليل الدم مرفق",
+  "No Blood Test PDF": "لا يوجد تقرير تحاليل دم PDF",
+  "Rows per page": "سجلات لكل صفحة",
+  "Previous": "السابق",
+  "Next": "التالي",
+  "Showing": "عرض",
+  "of": "من",
   // --- SSI charts ---
   "SSI Charts": "رسوم SSI البيانية",
   "Recorded C-sections": "القيصريات المسجلة",

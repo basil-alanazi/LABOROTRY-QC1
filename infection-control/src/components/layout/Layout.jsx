@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
-import { NavLink, useNavigate } from "react-router-dom";
+import { NavLink, useNavigate, useLocation } from "react-router-dom";
 import {
+  Home,
   BarChart3,
   Activity,
   CalendarDays,
@@ -48,6 +49,8 @@ export default function Layout({ children }) {
   const { session, logout, isAdmin, canViewEmployeeHealth, canViewHaiSurveillance, canEnterNursingRounds, canEnterQualityRounds, canEnterIcRounds } = useAuth();
   const { t, lang, toggleLang } = useLanguage();
   const navigate = useNavigate();
+  const location = useLocation();
+  const dashboard = location.pathname === "/dashboard";
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
   const [overdueFollowUpCount, setOverdueFollowUpCount] = useState(0);
@@ -121,6 +124,7 @@ export default function Layout({ children }) {
       session?.canEnterIcRounds
     );
   const navGroups = [
+    { title: "Overview", items: [isAdmin && { to: "/dashboard", icon: Home, label: "Dashboard" }] },
     {
       title: "Surveillance",
       items: [
@@ -221,25 +225,27 @@ export default function Layout({ children }) {
   return (
     <div className="flex min-h-screen bg-slate-50">
       {sidebarOpen && (
-        <div className="fixed inset-0 z-20 bg-black/30 md:hidden" onClick={() => setSidebarOpen(false)} />
+        <div className={"fixed inset-0 z-20 bg-black/30 " + (dashboard ? "" : "md:hidden")} onClick={() => setSidebarOpen(false)} />
       )}
 
-      <aside
-        className={`fixed inset-y-0 start-0 z-30 flex w-64 flex-col border-e border-slate-200 bg-slate-100 transition-transform md:static md:translate-x-0 print:hidden ${
-          sidebarOpen ? "translate-x-0" : "-translate-x-full rtl:translate-x-full"
-        }`}
+      {dashboard && <div className="ipc-dashboard-rail print:hidden"><span className="rail-brand">R</span>
+        <button aria-label={t("Menu")} title={t("Menu")} onClick={()=>setSidebarOpen(true)}><Menu size={22}/></button>
+        {navGroups.filter(g=>g.items.length).map(g=>{const {to,icon:Icon,label}=g.items[0];return <NavLink to={to} key={to} aria-label={t(label)} title={t(label)}><Icon size={22}/></NavLink>})}
+      </div>}
+      {(!dashboard || sidebarOpen) && <aside
+        className={`fixed inset-y-0 start-0 z-30 flex w-64 flex-col border-e border-slate-200 bg-slate-100 transition-transform print:hidden ${dashboard ? "" : "md:static md:translate-x-0"} ${sidebarOpen ? "translate-x-0" : "-translate-x-full rtl:translate-x-full"}`}
       >
         <div className="flex items-center justify-between gap-2 border-b border-slate-200 px-4 py-4">
           <div className="flex min-w-0 flex-col gap-1">
             <img src={rabiaLogo} alt="Rabia Hospital" className="h-12 w-auto max-w-[9.5rem] object-contain object-left rtl:object-right" />
             <span className="font-serif text-sm font-semibold text-teal-700">{t("Infection Control")}</span>
           </div>
-          <button onClick={() => setSidebarOpen(false)} className="text-slate-400 hover:text-slate-600 md:hidden">
+          <button onClick={() => setSidebarOpen(false)} className={"text-slate-400 hover:text-slate-600 " + (dashboard ? "" : "md:hidden")}>
             <X className="h-5 w-5" />
           </button>
         </div>
         <nav className="flex flex-1 flex-col overflow-y-auto px-3 pb-3">{navLinks}</nav>
-      </aside>
+      </aside>}
 
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="sticky top-0 z-10 flex items-center justify-between border-b border-slate-200 bg-white/90 px-4 py-3 backdrop-blur print:hidden">
@@ -274,7 +280,7 @@ export default function Layout({ children }) {
             {t("Preview mode — sample data, not connected to a real database. Nothing is saved after a page refresh.")}
           </div>
         )}
-        <main className="flex-1 px-4 py-6 print:p-0">{children}</main>
+        <main className={"flex-1 min-w-0 print:p-0 " + (dashboard ? "px-2 md:px-4 py-3" : "px-4 py-6")}>{children}</main>
       </div>
     </div>
   );

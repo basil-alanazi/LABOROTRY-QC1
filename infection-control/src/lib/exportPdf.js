@@ -1,10 +1,10 @@
 import { dmyCell } from "./exportExcel";
-import { jsPDF } from "jspdf";
-import autoTable from "jspdf-autotable";
 
 // tables: [{ title, headers, rows }] where rows is an array of arrays
 // matching headers, in order.
-export function downloadPdf(filename, docTitle, tables) {
+export async function downloadPdf(filename, docTitle, tables) {
+  try {
+  const [{ jsPDF }, { default: autoTable }] = await Promise.all([import("jspdf"), import("jspdf-autotable")]);
   const doc = new jsPDF({ orientation: "landscape" });
   doc.setFontSize(14);
   doc.text(docTitle, 14, 15);
@@ -27,4 +27,5 @@ export function downloadPdf(filename, docTitle, tables) {
   });
 
   doc.save(filename.endsWith(".pdf") ? filename : `${filename}.pdf`);
+  } catch (error) { console.error("PDF export failed", error); window.alert("Could not export PDF. Please try again."); }
 }
