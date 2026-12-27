@@ -6,6 +6,7 @@ import { createCloudflareClient } from "./cfClient";
 // VITE_BACKEND=cloudflare builds the site for the Cloudflare Worker + D1
 // backend (see cloudflare/README.md); anything else keeps Supabase.
 const useCloudflare = import.meta.env.VITE_BACKEND === "cloudflare";
+const useMock = import.meta.env.VITE_BACKEND === "mock";
 
 // Defaults to the project's live Supabase instance; override with your own
 // via VITE_SUPABASE_URL/VITE_SUPABASE_ANON_KEY (see .env.example) if you're
@@ -19,7 +20,7 @@ const key =
 // vars AND remove the defaults above. Nothing in preview mode persists.
 export const supabase = useCloudflare
   ? createCloudflareClient()
-  : url && key
+  : !useMock && url && key
     ? createClient(url, key)
     : createMockClient({
         app_config: [seed.app_config],

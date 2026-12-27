@@ -9,6 +9,7 @@ import Login from "./pages/Login.jsx";
 // Code-split every page behind login: each one downloads only when its
 // route is first visited, instead of all 15 pages (plus xlsx/jspdf) loading
 // up front on every login.
+const Dashboard = lazy(() => import("./pages/Dashboard.jsx"));
 const Settings = lazy(() => import("./pages/Settings.jsx"));
 const Profile = lazy(() => import("./pages/Profile.jsx"));
 const Messages = lazy(() => import("./pages/Messages.jsx"));
@@ -65,10 +66,11 @@ export default function App() {
           path="/"
           element={
             <ProtectedRoute adminOnly>
-              <Navigate to="/ic-rounds" replace />
+              <Navigate to="/dashboard" replace />
             </ProtectedRoute>
           }
         />
+        <Route path="/dashboard" element={<ProtectedRoute adminOnly><Layout><Dashboard /></Layout></ProtectedRoute>} />
         <Route
           path="/settings"
           element={

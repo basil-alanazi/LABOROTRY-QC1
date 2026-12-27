@@ -17,6 +17,7 @@ import { hideBundleStamps, stampBundleWrite } from "./bundleStamp.js";
 import { handleIcTest } from "./ictest.js";
 import { readYaminSsiDashboard } from "./yaminSsiDashboard.js";
 import { handleSsiFollowUpEvidence } from "./ssiFollowUpEvidence.js";
+import { readOverview } from "./overview.js";
 import {handleEmployeePaperForms} from "./employeePaperForms.js";
 
 const JSON_HEADERS = { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" };
@@ -481,7 +482,7 @@ async function serveObject(env, loc, url) {
   const headers = new Headers();
   obj.writeHttpMetadata(headers);
   headers.set("etag", obj.httpEtag);
-  headers.set("cache-control", "private, no-cache"); // re-checked with the server every time (etag), so signing out closes files at once
+  headers.set("cache-control", "private, no-store"); // medical attachments must not be retained in browser or shared caches
   headers.set("x-content-type-options", "nosniff");
   // Uploaded files are served from the site's own address, so anything a
   // browser would run as a page (HTML, SVG, XML, scripts) is only ever
@@ -574,6 +575,9 @@ export default {
         return res;
       }
       if (pathname === "/api/auth/me" && request.method === "GET") return await handleMe(session, env);
+      if (pathname === "/api/reports/overview" && request.method === "GET") {
+        return json({ data: await readOverview(env.DB, session), error: null });
+      }
       if (pathname === "/api/reports/yamin-ssi" && request.method === "GET") {
         return json({ data: await readYaminSsiDashboard(env.DB, session, url.searchParams.get("year")), error: null });
       }

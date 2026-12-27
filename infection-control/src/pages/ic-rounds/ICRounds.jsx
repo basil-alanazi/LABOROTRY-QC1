@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { AlertTriangle, CheckCircle2, FileSpreadsheet, FileText, Paperclip, Plus, Trash2, Upload } from "lucide-react";
 import { supabase } from "../../lib/supabaseClient";
 import { useAuth } from "../../lib/auth.jsx";
@@ -47,7 +48,8 @@ function toReportRow(r) {
 
 export default function ICRounds() {
   const { t } = useLanguage();
-  const [tab, setTab] = useState("checklist");
+  const [searchParams] = useSearchParams();
+  const [tab, setTab] = useState(() => ["checklist","compliance","findings"].includes(searchParams.get("tab")) ? searchParams.get("tab") : "checklist");
   const [findingsKey, setFindingsKey] = useState(0);
   const checklists = useChecklistRounds();
   const tabs = [
@@ -87,7 +89,8 @@ function FindingsView() {
   const [form, setForm] = useState(emptyForm);
   const [newAttachments, setNewAttachments] = useState([]);
   const [message, setMessage] = useState(null);
-  const [filterStatus, setFilterStatus] = useState("");
+  const [searchParams] = useSearchParams();
+  const [filterStatus, setFilterStatus] = useState(() => ["open","closed"].includes(searchParams.get("status")) ? searchParams.get("status") : "");
   const [filterDept, setFilterDept] = useState("");
 
   const departments = config?.ic_round_departments ?? [];
