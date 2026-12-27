@@ -6,6 +6,8 @@ import { useLanguage } from "../lib/i18n.jsx";
 import rabiaLogo from "../assets/rabia-logo.jpg";
 import PrintPortal from "./PrintPortal";
 import HistoricalPaperForms from "./HistoricalPaperForms.jsx";
+import DateInput from "./DateInput.jsx";
+import { fmtDate } from "../lib/dates";
 
 const REFUSAL_BUCKET = "employee-health-attachments";
 const todayStr = () => new Date().toISOString().slice(0, 10);
@@ -49,6 +51,8 @@ export default function RefusalFormModal({ emp, vaccineItems, onClose, flash, on
   const [loadingHistory, setLoadingHistory] = useState(true);
   const [selected, setSelected] = useState(() => Object.fromEntries((preselect || []).map((k) => [k, true])));
   const [reason, setReason] = useState("");
+  // The refusal can be recorded later (e.g. a paper refusal signed earlier): its own date.
+  const [refusalDate, setRefusalDate] = useState(todayStr());
   const [hasSignature, setHasSignature] = useState(false);
   const [saving, setSaving] = useState(false);
   const [printing, setPrinting] = useState(null);
@@ -147,6 +151,7 @@ export default function RefusalFormModal({ emp, vaccineItems, onClose, flash, on
           header: { name: emp.name, employee_no: emp.employee_no, department: emp.department },
           items,
           reason,
+          refusal_date: refusalDate || todayStr(),
           signature_path: path,
           created_by: session?.username,
         })
@@ -171,6 +176,7 @@ export default function RefusalFormModal({ emp, vaccineItems, onClose, flash, on
       flash({ type: "success", text: "Refusal recorded" });
       setSelected({});
       setReason("");
+      setRefusalDate(todayStr());
       clearSignature();
       await loadHistory();
       setPrinting(Array.isArray(data) ? data[0] : data);
@@ -206,7 +212,7 @@ export default function RefusalFormModal({ emp, vaccineItems, onClose, flash, on
           <HistoricalPaperForms key={emp.id} emp={emp} kind="ppd-refusal" history={history} loadingHistory={loadingHistory} historyTitle={t("Past refusals")} renderElectronicRow={(row) => (
                   <div key={row.id} className="flex items-center justify-between gap-2 rounded-lg border border-slate-200 px-3 py-1.5 text-xs">
                     <span className="text-slate-600">
-                      {row.created_at?.slice(0, 10)} — {(row.items ?? []).join(", ")}
+                      {fmtDate(row.refusal_date || row.created_at?.slice(0, 10))} — {(row.items ?? []).join(", ")}
                     </span>
                     <div className="flex shrink-0 items-center gap-1">
                       <button onClick={() => setPrinting(row)} className="rounded p-1 text-slate-400 hover:bg-slate-50 hover:text-teal-600">
@@ -233,6 +239,10 @@ export default function RefusalFormModal({ emp, vaccineItems, onClose, flash, on
           <label className="mt-3 flex flex-col gap-1 text-xs text-slate-500">
             {t("Reason (optional)")}
             <textarea className="input" rows={2} value={reason} onChange={(e) => setReason(e.target.value)} />
+          </label>
+          <label className="mt-3 flex flex-col gap-1 text-xs text-slate-500">
+            {t("Date of refusal")}
+            <DateInput className="input w-44" value={refusalDate} max={todayStr()} onChange={(e) => setRefusalDate(e.target.value)} />
           </label>
 
           <div className="mt-3">
@@ -270,7 +280,7 @@ export default function RefusalFormModal({ emp, vaccineItems, onClose, flash, on
       {printing &&
         (() => {
           const refusalItems = printing.items ?? [];
-          const refusalDate = printing.created_at?.slice(0, 10) || todayStr();
+          const printedDate = fmtDate(printing.refusal_date || printing.created_at?.slice(0, 10) || todayStr());
           const phrase = refusalPhrase(refusalItems);
           const hasPpd = refusalItems.some((l) => l.startsWith("PPD Test"));
           const printBody = (
@@ -297,7 +307,7 @@ export default function RefusalFormModal({ emp, vaccineItems, onClose, flash, on
                   </li>
                   <li>
                     <span className="text-slate-500">Date: </span>
-                    {refusalDate}
+                    {printedDate}
                   </li>
                 </ul>
               </div>
@@ -305,7 +315,7 @@ export default function RefusalFormModal({ emp, vaccineItems, onClose, flash, on
               <div className="text-sm leading-relaxed text-slate-700">
                 <p className="mb-1 font-semibold text-slate-700">Statement of Refusal:</p>
                 <p>
-                  I, <strong>{printing.header?.name}</strong>, hereby acknowledge that on {refusalDate}, I was offered and provided with the opportunity to undergo {phrase}.
+                  I, <strong>{printing.header?.name}</strong>, hereby acknowledge that on {printedDate}, I was offered and provided with the opportunity to undergo {phrase}.
                 </p>
                 <p className="mt-2">
                   This{hasPpd ? " test" : ""} is a requirement of Rabia hospital policy and is conducted to help ensure a safe working environment for all employees
@@ -330,7 +340,7 @@ export default function RefusalFormModal({ emp, vaccineItems, onClose, flash, on
                 </div>
                 <div>
                   <p className="mb-1 text-xs font-semibold text-slate-600">Date</p>
-                  <p className="text-sm text-slate-700">{refusalDate}</p>
+                  <p className="text-sm text-slate-700">{printedDate}</p>
                 </div>
               </div>
 

@@ -254,7 +254,8 @@ CREATE TABLE IF NOT EXISTS "employee_refusal_forms" (
   "created_at" TEXT,
   "deleted" INTEGER DEFAULT 0,
   "deleted_by" TEXT,
-  "deleted_at" TEXT
+  "deleted_at" TEXT,
+  "refusal_date" TEXT
 );
 
 CREATE TABLE IF NOT EXISTS "employee_vaccine_requests" (
