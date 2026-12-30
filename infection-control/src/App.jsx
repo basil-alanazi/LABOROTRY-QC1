@@ -42,6 +42,7 @@ const MonthlyIndicators = lazy(() => import("./pages/hai/MonthlyIndicators.jsx")
 const HaiReport = lazy(() => import("./pages/hai/HaiReport.jsx"));
 const AiirCalculator = lazy(() => import("./pages/hai/AiirCalculator.jsx"));
 const MonthlyIsolation = lazy(() => import("./pages/hai/MonthlyIsolation.jsx"));
+const MockIca = lazy(() => import("./pages/mock-ica/MockIca.jsx"));
 const IcaVisits = lazy(() => import("./pages/ic-team/IcaVisits.jsx"));
 const WardDevices = lazy(() => import("./pages/hai/WardDevices.jsx"));
 const MonthlySheets = lazy(() => import("./pages/hai/MonthlySheets.jsx"));
@@ -165,6 +166,7 @@ export default function App() {
             </ProtectedRoute>
           }
         />
+        <Route path="/mock-ica" element={<ProtectedRoute adminOnly><Layout><MockIca /></Layout></ProtectedRoute>} />
         <Route
           path="/ica-visits"
           element={
