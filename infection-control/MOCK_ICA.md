@@ -10,7 +10,7 @@ No catalog or real facility findings are committed to this public source reposit
 2. Apply the additive `cloudflare/migrations/0004_mock_ica.sql` to a dedicated staging database only; check Worker authentication against synthetic accounts.
 3. Build using `VITE_BACKEND=cloudflare`; deployment workflow currently runs on main, not this branch. Do not merge, migrate production or deploy until explicitly authorized.
 4. Owner opens /mock-ica, selects approved private JSON and reviews dry run: 392 distinct criteria across 34 elements, no supplementary criteria. Confirm import. Catalog is immutable/content-addressed.
-5. Create a mock visit and save revision. No deletion; optimistic conflicts require reload. Historic revisions are read-only. Review report and training results in the audit team only.
+5. Create a mock visit and save revision. Large full-hospital snapshots are split into bounded D1 rows and saved atomically. No deletion; optimistic conflicts require reload. Historic revisions are read-only. Review report and training results in the audit team only.
   
 ## Scoring
 A manual grade requires evidence for all prescribed methods, checked verification and applicable grade options. N/A separately requires written justification. Unassessed/invalid never counts as 0 or N/A.
