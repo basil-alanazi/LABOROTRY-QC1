@@ -10,3 +10,10 @@ CREATE TABLE IF NOT EXISTS mock_ica_revisions (
  FOREIGN KEY(catalog_id) REFERENCES mock_ica_catalogs(id)
 );
 CREATE INDEX IF NOT EXISTS mock_ica_revision_latest ON mock_ica_revisions(visit_id,revision DESC);
+
+-- Split large full-hospital immutable revisions into bounded D1 rows.
+CREATE TABLE IF NOT EXISTS mock_ica_revision_chunks (
+ visit_id TEXT NOT NULL, revision INTEGER NOT NULL, part INTEGER NOT NULL,
+ body_part TEXT NOT NULL, PRIMARY KEY(visit_id,revision,part),
+ FOREIGN KEY(visit_id,revision) REFERENCES mock_ica_revisions(visit_id,revision)
+);
