@@ -35,12 +35,12 @@ test("unauthorized access denied before databases, mock data excluded from gener
   for(const method of ["GET","POST"])await assert.rejects(handleMockIca(new Request("https://synthetic.test/api/mock-ica/visits",{method}),{DB:noDb},session,new URL("https://synthetic.test/api/mock-ica/visits")),e=>e.code===code);
  }
  assert.doesNotThrow(()=>assertMockIcaAccess({role:"owner"}));assert.doesNotThrow(()=>assertMockIcaAccess({role:"ic"}));
- assert.equal(TABLES.mock_ica_catalogs,undefined);assert.equal(TABLES.mock_ica_revisions,undefined);
+ assert.equal(TABLES.mock_ica_catalogs,undefined);assert.equal(TABLES.mock_ica_revisions,undefined);assert.equal(TABLES.mock_ica_revision_chunks,undefined);
  await assert.rejects(handleMockIca(new Request("https://synthetic.test/api/mock-ica/catalogs",{method:"POST"}),{DB:noDb},{role:"ic"},new URL("https://synthetic.test/api/mock-ica/catalogs")),e=>e.code==="FORBIDDEN");
 });
 test("authenticated private catalog and immutable visit revisions with additive SQLite migration",async()=>{
  const {DatabaseSync}=await import("node:sqlite");const {readFileSync}=await import("node:fs");const sqlite=new DatabaseSync(":memory:");sqlite.exec(readFileSync(new URL("../cloudflare/migrations/0004_mock_ica.sql",import.meta.url),"utf8"));
- const DB={prepare(sql){const st=sqlite.prepare(sql);let args=[];return {bind(...a){args=a;return this;},async run(){return st.run(...args);},async all(){return {results:st.all(...args)};},async first(){return st.get(...args)||null;}};}};
+ const DB={async batch(stmts){sqlite.exec("BEGIN");try{const out=[];for(const s of stmts)out.push(await s.run());sqlite.exec("COMMIT");return out;}catch(e){sqlite.exec("ROLLBACK");throw e;}},prepare(sql){const st=sqlite.prepare(sql);let args=[];return {bind(...a){args=a;return this;},async run(){return st.run(...args);},async all(){return {results:st.all(...args)};},async first(){return st.get(...args)||null;}};}};
  const owner={role:"owner",u:"SYNTHETIC_OWNER"},ic={role:"ic",u:"SYNTHETIC_IC"};
  const api=async(path,body,session=owner)=>{const url=new URL("https://synthetic.test/api/mock-ica/"+path);const req=new Request(url,{method:body?"POST":"GET",...(body?{headers:{"content-type":"application/json"},body:JSON.stringify(body)}:{})});const res=await handleMockIca(req,{DB},session,url);assert.match(res.headers.get("cache-control"),/no-store/);return (await res.json()).data;};
  const catalog={version:"ICA-2027",criteria:Object.entries(GROUP_COUNTS).flatMap(([g,n])=>Array.from({length:n},(_,i)=>({code:g+"."+(i+1),page:i+1,title:"Synthetic criterion "+(i+1),methods:["D"]})))};
@@ -52,7 +52,9 @@ test("authenticated private catalog and immutable visit revisions with additive 
  await assert.rejects(api("visits",{...saved,body},ic),/changed by another auditor/);
  assert.equal((await api("visits/"+saved.visit_id)).body.title,"Synthetic revised");
  assert.equal((await api("visits/"+saved.visit_id+"/1")).body.title,"Synthetic mock");assert.equal((await api("visits/"+saved.visit_id)).history.length,2);
- assert.equal((await api("visits"))[0].revision,2);sqlite.close();
+ assert.equal((await api("visits"))[0].revision,2);
+ const larger={...body,title:"Synthetic larger full-hospital revision",notes:"𐐀".repeat(350000)};
+ const third=await api("visits",{...revised,body:larger},owner);assert.equal(third.revision,3);assert.equal((await api("visits/"+saved.visit_id)).body.notes,larger.notes);assert.ok(sqlite.prepare("SELECT count(*) n FROM mock_ica_revision_chunks WHERE revision=3").get().n>1);sqlite.close();
 });
 
 test("realistic synthetic HK / OR / IPC visit retains evidence, staff prompt and historical reference without auto-score",()=>{
