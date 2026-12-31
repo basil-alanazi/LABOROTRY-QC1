@@ -1,4 +1,5 @@
 import { markSeen, seenNow, syncSeen } from "../../lib/seen.js";
+import { isWoundDepth, depthNeedsReview } from "../../lib/ssiWoundDepth.js";
 // OB/GYN post-op follow-up schedule for SSI cases: the 1st visit is due
 // within 10 days of the surgery, the 2nd within 20 and the 3rd within 30.
 // A visit counts as done once its date is filled in (and not in the future).
@@ -70,7 +71,7 @@ export function possibleSsi(c) {
   (c.follow_ups ?? []).forEach((f, i) => {
     if (!f) return;
     const signs = OTHER_SIGNS.filter((k) => yes(f[k]));
-    if (yes(f.purulent_discharge) || signs.length >= 3) hits.push({ visit: i, purulent: yes(f.purulent_discharge), signs, date: f.date || "" });
+    if (yes(f.purulent_discharge) || signs.length >= 3) hits.push({ visit: i, purulent: yes(f.purulent_discharge), woundDepth: isWoundDepth(f.purulent_wound_depth) ? f.purulent_wound_depth : "", depthReview: depthNeedsReview(f), signs, date: f.date || "" });
   });
   return hits;
 }
