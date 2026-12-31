@@ -1840,4 +1840,14 @@ export const ar = {
   "Imported": "انرفعت",
   "Not a new electronic consent.": "مو موافقة إلكترونية جديدة.",
   "Open original PDF": "فتح الأصل PDF",
+
+  "Purulent wound depth": "عمق الجرح مع الإفراز الصديدي",
+  "Superficial (skin/subcutaneous)": "سطحي (الجلد أو النسيج تحت الجلد)",
+  "Deep (fascia/muscle)": "عميق (اللفافة أو العضلات)",
+  "Organ/space (if clinically documented)": "عضو/حيز (إذا كان موثقًا سريريًا)",
+  "Unknown / not documented": "غير معروف / غير موثق",
+  "Not previously documented": "لم يوثق سابقًا",
+  "Select wound depth (required)": "حدد عمق الجرح (إلزامي)",
+  "Clinical review required": "تستلزم مراجعة سريرية",
+  "Purulent discharge YES requires wound depth. Select Unknown / not documented if unclear.": "عند وجود إفراز صديدي يجب تحديد عمق الجرح. اختر غير معروف / غير موثق عند عدم التأكد.",
 };

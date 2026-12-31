@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Printer } from "lucide-react";
 import { useLanguage } from "../lib/i18n.jsx";
 import { fmtDate } from "../lib/dates";
+import { isPurulentYes, woundDepthText } from "../lib/ssiWoundDepth.js";
 import rabiaLogo from "../assets/rabia-logo.jpg";
 import PrintPortal from "./PrintPortal";
 
@@ -44,7 +45,8 @@ function show(v) {
   return String(v);
 }
 function objLine(o) {
-  return Object.entries(o)
+  const normalized = isPurulentYes(o?.purulent_discharge) ? { ...o, purulent_wound_depth: woundDepthText(o) } : o;
+  return Object.entries(normalized)
     .map(([k, v]) => {
       const s = v && typeof v === "object" && !Array.isArray(v) && "value" in v ? show(v.value) + (v.date ? ` (${fmtDate(v.date)})` : "") + (v.detail ? ` — ${v.detail}` : "") : show(v);
       return s ? `${labelOf(k)}: ${s}` : "";

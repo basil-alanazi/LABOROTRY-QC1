@@ -3,6 +3,7 @@ import { useSearchParams } from "react-router-dom";
 import PrintRecordButton from "../../components/PrintRecord.jsx";
 import LabReportsChip from "../../components/hai/LabReportsChip.jsx";
 import FollowUpEvidence from "../../components/hai/FollowUpEvidence.jsx";
+import { DEPTHS, isPurulentYes, isWoundDepth, depthNeedsReview, woundDepthText, purulentPatch, invalidDepthSlot } from "../../lib/ssiWoundDepth.js";
 import PrintNoShows from "../../components/hai/PrintNoShows.jsx";
 import { useSeen } from "../../lib/seen.js";
 import { AlertTriangle, Check, FileSpreadsheet, MessageCircle, FileText, Pencil, Plus, Trash2, UserPlus } from "lucide-react";
@@ -128,7 +129,7 @@ const emptyObSpecimen = { type: "", date_collected: "", organism: "", mdro: fals
 const OB_SPECIMEN_SLOTS = 1;
 
 const emptyFollowUp = {
-  type: "", date: "", fever: "", pain_tenderness: "", redness: "", swelling: "", purulent_discharge: "", wound_dehiscence: "", surgical_site_swab_sent: "", wound_status: "",
+  type: "", date: "", fever: "", pain_tenderness: "", redness: "", swelling: "", purulent_discharge: "", purulent_wound_depth: "", wound_dehiscence: "", surgical_site_swab_sent: "", wound_status: "",
 };
 const SIGN_FIELDS = ["fever", "pain_tenderness", "redness", "swelling", "purulent_discharge", "wound_dehiscence"];
 const SIGN_LABELS = { fever: "Fever", pain_tenderness: "Pain / tenderness", redness: "Redness", swelling: "Swelling", purulent_discharge: "Purulent discharge", wound_dehiscence: "Wound dehiscence" };
@@ -201,10 +202,10 @@ function deviceActiveRowClass(p) {
   return p.current_status === "admitted" && hasActiveDevice(p) ? "bg-purple-200" : "";
 }
 
-function SignSelect({ value, onChange, onBlur, disabled }) {
+function SignSelect({ value, onChange, onBlur, disabled, ariaLabel }) {
   const { t } = useLanguage();
   return (
-    <select className={`input-cell w-full ${riskClass(value, ["NO"])}`} disabled={disabled} value={value ?? ""} onChange={onChange} onBlur={onBlur}>
+    <select aria-label={ariaLabel} className={`input-cell w-full ${riskClass(value, ["NO"])}`} disabled={disabled} value={value ?? ""} onChange={onChange} onBlur={onBlur}>
       <option value="">—</option>
       <option value="NO">{t("NO")}</option>
       <option value="YES">{t("YES")}</option>
@@ -270,10 +271,11 @@ export default function HaiSurveillance() {
   function markFieldsDirty(id, patch) {
     dirtyFieldsRef.current[id] = { ...(dirtyFieldsRef.current[id] || {}), ...patch };
   }
-  async function fetchFreshMerged(table, id, local) {
+  async function fetchFreshMerged(table, id, local, capturePrevious) {
     const dirty = dirtyFieldsRef.current[id];
-    if (!dirty || Object.keys(dirty).length === 0) return local;
+    if (!dirty || Object.keys(dirty).length === 0) { capturePrevious?.(local); return local; }
     const { data: fresh } = await supabase.from(table).select("*").eq("id", id).single();
+    capturePrevious?.(fresh);
     return { ...(fresh || local), ...dirty };
   }
   // After a save, forget only the edits that were saved — an edit made
@@ -476,7 +478,7 @@ export default function HaiSurveillance() {
   }, []);
   const [possibleSeen, markPossibleSeen] = useSeen(session?.username, "possible_ssi");
   const [showSeenPossible, setShowSeenPossible] = useState(false);
-  const possibleKey = ({ c, hits }) => `${c.id}:${hits.map((h) => h.visit).join(",")}`;
+  const possibleKey = ({ c, hits }) => `${c.id}:${hits.map((h) => h.visit + (h.purulent && h.woundDepth ? ":" + h.woundDepth : "")).join(",")}`;
   const unseenVisits = useMemo(() => unseenOverdue(overdueVisits, session?.username), [overdueVisits, session?.username, seenTick]); // eslint-disable-line react-hooks/exhaustive-deps
   // Possible SSI from the follow-up visits (purulent discharge, or 3+ other
   // signs) — shown to the IC team in its own box; the records stay as they are.
@@ -718,7 +720,13 @@ export default function HaiSurveillance() {
     }
     // Re-fetch and overlay only the fields this tab actually edited — see
     // dirtyFieldsRef's definition above for why this is needed.
-    const c = await fetchFreshMerged("hai_ssi_surveillance", rawC.id, rawC);
+    let previousFollowUps = [];
+    const c = await fetchFreshMerged("hai_ssi_surveillance", rawC.id, rawC, previous => { previousFollowUps = previous?.follow_ups ?? []; });
+    const invalidDepth = invalidDepthSlot(c.follow_ups ?? [], previousFollowUps);
+    if (invalidDepth >= 0) {
+      flash({ type: "error", text: t("Purulent discharge YES requires wound depth. Select Unknown / not documented if unclear.") });
+      return false;
+    }
     let current_status = c.current_status;
     // SSI-specific (unlike ICU/NICU, which still requires both fields typed
     // explicitly): a Date of Discharge on its own now promotes the case out
@@ -817,7 +825,8 @@ export default function HaiSurveillance() {
   }
 
   function updateFollowUp(c, index, patch) {
-    const next = c.follow_ups.map((f, i) => (i === index ? { ...f, ...patch } : f));
+    const latest = dirtyFieldsRef.current[c.id]?.follow_ups ?? c.follow_ups;
+    const next = latest.map((f, i) => (i === index ? { ...f, ...patch } : f));
     updateSsiField(c.id, { follow_ups: next });
     return { ...c, follow_ups: next };
   }
@@ -856,13 +865,13 @@ export default function HaiSurveillance() {
 
   const DOCTOR_TRACKER_HEADERS = [
     "Month", "Name", "File No", "Date of Surgery", "Name of Surgeon", "Follow Up", "Due By", "Status", "Date of Follow Up",
-    "Fever", "Pain/Tenderness", "Redness", "Swelling", "Purulent Discharge", "Wound Dehiscence", "Surgical Site Swab Sent", "Comment",
+    "Fever", "Pain/Tenderness", "Redness", "Swelling", "Purulent Discharge", "Purulent wound depth", "Wound Dehiscence", "Surgical Site Swab Sent", "Comment",
   ];
   function doctorTrackerRow({ case: c, followUp: f, index, status }) {
     return [
       formatMonthLabel(c.date_of_procedure), c.patient_name, c.mrn, c.date_of_procedure || "", c.treating_doctor,
       FOLLOW_UP_LABELS[index], status.due, followUpStatusText(status), f.date || "",
-      f.fever || "", f.pain_tenderness || "", f.redness || "", f.swelling || "", f.purulent_discharge || "", f.wound_dehiscence || "", f.surgical_site_swab_sent || "", c.comments,
+      f.fever || "", f.pain_tenderness || "", f.redness || "", f.swelling || "", f.purulent_discharge || "", woundDepthText(f), f.wound_dehiscence || "", f.surgical_site_swab_sent || "", c.comments,
     ];
   }
 
@@ -1243,7 +1252,7 @@ export default function HaiSurveillance() {
                       <td className="px-3 py-1.5">{hits.map((h) => `${t(FOLLOW_UP_LABELS[h.visit])}${h.date ? ` (${fmtDate(h.date)})` : ""}`).join(" · ")}</td>
                       <td className="px-3 py-1.5 text-red-700">
                         {hits
-                          .map((h) => [h.purulent ? t("Purulent discharge") : null, ...h.signs.map((k) => t(SIGN_LABELS[k] || k))].filter(Boolean).join(", "))
+                          .map((h) => [h.purulent ? t("Purulent discharge") + " — " + (h.woundDepth ? t(DEPTHS[h.woundDepth]) : t("Not previously documented")) + (h.depthReview ? " · " + t("Clinical review required") : "") : null, ...h.signs.map((k) => t(SIGN_LABELS[k] || k))].filter(Boolean).join(", "))
                           .join(" | ")}
                       </td>
                       <td className="px-3 py-1.5">{c.ssi_detected ? <span className="font-semibold text-red-700">{t("Yes")}</span> : <span className="text-slate-400">{t("Not yet")}</span>}</td>
@@ -1429,7 +1438,7 @@ const FOLLOW_UP_STATUS_CLS = {
 // One row per patient with the three visits side by side. Clicking a
 // visit's header collapses its columns to a single status cell (and opens
 // them again), so each visit can be closed on its own.
-const VISIT_FIELD_HEADERS = ["Due By", "Status", "Date of Follow Up", "Fever", "Pain/Tenderness", "Redness", "Swelling", "Purulent Discharge", "Wound Dehiscence", "Surgical Site Swab Sent"];
+const VISIT_FIELD_HEADERS = ["Due By", "Status", "Date of Follow Up", "Fever", "Pain/Tenderness", "Redness", "Swelling", "Purulent Discharge", "Purulent wound depth", "Wound Dehiscence", "Surgical Site Swab Sent"];
 function FollowUpStatusChip({ status }) {
   const { t } = useLanguage();
   const text = status.key === "overdue" ? `${t("Overdue")} ${status.days} ${t("days")}` : status.key === "soon" && status.days > 0 ? `${t("Due in")} ${status.days} ${t("days")}` : t(followUpStatusText(status));
@@ -1507,11 +1516,12 @@ function DoctorTrackerTable({ rows, evidenceAllowed, onFollowUpFieldChange, onFi
                   <td key={`${i}-date`} className="px-1.5 py-0.5">
                     <GridDate value={f.date} onChange={(e) => onFollowUpFieldChange(c, i, { date: e.target.value })} onBlur={() => onFieldBlurSave(c)} />
                   </td>,
-                  ...SIGN_FIELDS.map((field) => (
-                    <td key={`${i}-${field}`} className="px-1.5 py-0.5">
+                  ...SIGN_FIELDS.flatMap((field) => field === "purulent_discharge"
+                    ? [<PurulentSignCell key={`${i}-${field}`} followUp={f} onChange={(patch) => onFollowUpFieldChange(c, i, patch)} onBlur={() => onFieldBlurSave(c)} />,
+                       <PurulentDepthCell key={`${i}-depth`} followUp={f} onChange={(patch) => onFollowUpFieldChange(c, i, patch)} onBlur={() => onFieldBlurSave(c)} />]
+                    : [<td key={`${i}-${field}`} className="px-1.5 py-0.5">
                       <SignSelect value={f[field]} onChange={(e) => onFollowUpFieldChange(c, i, { [field]: e.target.value })} onBlur={() => onFieldBlurSave(c)} />
-                    </td>
-                  )),
+                    </td>]),
                   <td key={`${i}-swab`} className="px-1.5 py-0.5">
                     <SwabSelect value={f.surgical_site_swab_sent} onChange={(e) => onFollowUpFieldChange(c, i, { surgical_site_swab_sent: e.target.value })} onBlur={() => onFieldBlurSave(c)} />
                   </td>,
@@ -2214,9 +2224,9 @@ function SsiSurveillanceTab({ cases, loading, units, session, isAdmin, onAddCase
               ))}
               {followUpVisible && (
                 <>
-                  <th colSpan={10} className="border-b border-l-2 border-slate-800 px-1.5 py-0.5 text-center font-medium">{t("1st Follow Up")}</th>
-                  <th colSpan={10} className="border-b border-slate-200 px-1.5 py-0.5 text-center font-medium">{t("2nd Follow Up")}</th>
-                  <th colSpan={10} className="border-b border-slate-200 px-1.5 py-0.5 text-center font-medium">{t("3rd Follow Up")}</th>
+                  <th colSpan={11} className="border-b border-l-2 border-slate-800 px-1.5 py-0.5 text-center font-medium">{t("1st Follow Up")}</th>
+                  <th colSpan={11} className="border-b border-slate-200 px-1.5 py-0.5 text-center font-medium">{t("2nd Follow Up")}</th>
+                  <th colSpan={11} className="border-b border-slate-200 px-1.5 py-0.5 text-center font-medium">{t("3rd Follow Up")}</th>
                 </>
               )}
               <th colSpan={4} className="border-b border-l-2 border-slate-800 px-1.5 py-0.5 text-center font-medium">{t("Specimen Information")}</th>
@@ -2241,7 +2251,7 @@ function SsiSurveillanceTab({ cases, loading, units, session, isAdmin, onAddCase
                 <th key={`or-${h}`} className={`whitespace-nowrap px-1.5 py-0.5 font-medium ${i === 0 ? "border-l-2 border-slate-800" : ""}`}>{t(h)}</th>
               ))}
               {followUpVisible && [1, 2, 3].flatMap((slot) =>
-                ["Type", "Date", "Fever", "Pain/Tenderness", "Redness", "Swelling", "Purulent Discharge", "Wound Dehiscence", "Surgical Site Swab Sent", "Wound Status"].map((h, i) => (
+                ["Type", "Date", "Fever", "Pain/Tenderness", "Redness", "Swelling", "Purulent Discharge", "Purulent wound depth", "Wound Dehiscence", "Surgical Site Swab Sent", "Wound Status"].map((h, i) => (
                   <th key={`${slot}-${h}`} className={`whitespace-nowrap px-1.5 py-0.5 font-medium ${i === 0 && slot === 1 ? "border-l-2 border-slate-800" : ""}`}>{t(h)}</th>
                 ))
               )}
@@ -2483,17 +2493,46 @@ function SsiRow({
   );
 }
 
+function PurulentSignCell({ followUp, onChange, onBlur, editing = true }) {
+  // A new positive remains an unsaved draft until the adjacent depth is selected.
+  const { t } = useLanguage();
+  return <td className="px-1.5 py-0.5"><SignSelect ariaLabel={t("Purulent discharge")} value={followUp.purulent_discharge} onChange={(e) => onChange(purulentPatch(followUp, e.target.value))}
+    onBlur={() => { if (!isPurulentYes(followUp.purulent_discharge) || isWoundDepth(followUp.purulent_wound_depth)) onBlur?.(); }} disabled={!editing} /></td>;
+}
+function PurulentDepthCell({ followUp, onChange, onBlur, editing = true }) {
+  const { t } = useLanguage();
+  const positive = isPurulentYes(followUp.purulent_discharge);
+  const depth = isWoundDepth(followUp.purulent_wound_depth) ? followUp.purulent_wound_depth : "";
+  return <td className="min-w-[13rem] px-1.5 py-0.5">
+    {positive ? <>
+      <select aria-label={t("Purulent wound depth")} required value={depth}
+        className={`input-cell w-full ${!depth ? "border-red-400 bg-red-50" : depth === "unknown" ? "border-amber-400 bg-amber-50" : ""}`}
+        disabled={!editing} onChange={(e) => {
+          if (!isWoundDepth(e.target.value)) return;
+          onChange({ purulent_wound_depth: e.target.value });
+          // Dirty fields are updated synchronously; save even if focus does not leave.
+          onBlur?.();
+        }}>
+        <option value="" disabled>{t("Select wound depth (required)")}</option>
+        {Object.entries(DEPTHS).map(([value,label]) => <option key={value} value={value}>{t(label)}</option>)}
+      </select>
+      {depthNeedsReview(followUp) && <span className="block text-[10px] font-semibold text-amber-800">{t("Clinical review required")}{!depth ? " · " + t("Select wound depth (required)") : ""}</span>}
+    </> : <span className="text-xs text-slate-400">—</span>}
+  </td>;
+}
+
 function FollowUpCells({ followUp, onChange, onBlur, divider, editing = true }) {
   const { t } = useLanguage();
   return (
     <>
       <td className={`px-1.5 py-0.5 ${divider ? "border-l-2 border-slate-800" : ""}`}><GridText value={followUp.type} onChange={(e) => onChange({ type: e.target.value })} onBlur={onBlur} disabled={!editing} placeholder={t("OPD/ER/Phone/Virtual")} className="min-w-[6.5rem]" /></td>
       <td className="px-1.5 py-0.5"><GridDate value={followUp.date} onChange={(e) => onChange({ date: e.target.value })} onBlur={onBlur} disabled={!editing} /></td>
-      {SIGN_FIELDS.map((f) => (
-        <td key={f} className="px-1.5 py-0.5">
+      {SIGN_FIELDS.flatMap((f) => f === "purulent_discharge"
+        ? [<PurulentSignCell key={f} followUp={followUp} onChange={onChange} onBlur={onBlur} editing={editing} />,
+           <PurulentDepthCell key="depth" followUp={followUp} onChange={onChange} onBlur={onBlur} editing={editing} />]
+        : [<td key={f} className="px-1.5 py-0.5">
           <SignSelect value={followUp[f]} onChange={(e) => onChange({ [f]: e.target.value })} onBlur={onBlur} disabled={!editing} />
-        </td>
-      ))}
+        </td>])}
       <td className="px-1.5 py-0.5">
         <SwabSelect value={followUp.surgical_site_swab_sent} onChange={(e) => onChange({ surgical_site_swab_sent: e.target.value })} onBlur={onBlur} disabled={!editing} />
       </td>
