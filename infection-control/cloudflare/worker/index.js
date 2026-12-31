@@ -13,6 +13,7 @@ import { TABLES } from "./schema.js";
 import { runQuery, ApiError } from "./query.js";
 import { signToken, verifyToken, sha256Hex, checkStored, storedFromSha, isShaHex, passwordFingerprint } from "./auth.js";
 import { checkAccess, kitchenScoped } from "./access.js";
+import { guardSsiDepthWrite } from "./ssiWoundDepthGuard.js";
 import { hideBundleStamps, stampBundleWrite } from "./bundleStamp.js";
 import { handleIcTest } from "./ictest.js";
 import { readYaminSsiDashboard } from "./yaminSsiDashboard.js";
@@ -215,6 +216,7 @@ async function handleDb(request, env, session) {
   if (hai) await guardHaiWrite(env, q, hai);
   const scoped = kitchenScoped(q, session);
   if (scoped) await guardKitchenWrite(env, q);
+  await guardSsiDepthWrite(env.DB, q);
   await stampBundleWrite(env, q, session);
   let rows = await runQuery(env.DB, q);
   rows = rows.map((r) => decodeRow(q.table, r));
